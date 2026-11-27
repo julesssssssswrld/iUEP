@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="iUEP Faculty — Manage student records.">
+    <title>iUEP | Faculty — Students</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
+        rel="stylesheet">
+    <script src="utils.js"></script>
+    <script src="faculty-common.js"></script>
+</head>
+
+<body data-portal="faculty" data-page="faculty-students">
+
+    <div class="main">
+        <div class="content" id="faculty-content">
+            <div class="history-header-row">
+                <h1 id="admin-page-heading">Students</h1>
+                <button type="button" class="btn-primary" id="add-student-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+                    Add Student
+                </button>
+            </div>
+
+            <!-- Stats -->
+            <div id="admin-stats-bar">
+                <div class="stat-card">
+                    <span class="stat-count" id="stat-total">0</span>
+                    <span class="stat-label">Students</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-count" id="stat-shown">0</span>
+                    <span class="stat-label">Shown</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-count" id="stat-registered">0</span>
+                    <span class="stat-label">With Account</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-count" id="stat-sections">0</span>
+                    <span class="stat-label">Sections Shown</span>
+                </div>
+            </div>
+
+            <!-- Filters -->
+            <div class="history-filters">
+                <div class="admin-form-group">
+                    <label for="filter-course">Course</label>
+                    <select id="filter-course" class="admin-input">
+                        <option value="">All courses</option>
+                    </select>
+                </div>
+                <div class="admin-form-group">
+                    <label for="filter-year">Year</label>
+                    <select id="filter-year" class="admin-input">
+                        <option value="">All years</option>
+                        <option value="1">1st Year</option>
+                        <option value="2">2nd Year</option>
+                        <option value="3">3rd Year</option>
+                        <option value="4">4th Year</option>
+                        <option value="5">5th Year</option>
+                    </select>
+                </div>
+                <div class="admin-form-group">
+                    <label for="filter-section">Section</label>
+                    <select id="filter-section" class="admin-input">
+                        <option value="">All sections</option>
+                    </select>
+                </div>
+                <div class="admin-form-group" style="flex: 2 1 16rem;">
+                    <label for="admin-search-input">Search</label>
+                    <input type="search" id="admin-search-input" placeholder="Student ID, name or email"
+                        aria-label="Search students" autocomplete="off" spellcheck="false">
+                </div>
+            </div>
+
+            <p id="list-message" class="admin-inline-message" role="status"></p>
+
+            <!-- Students table -->
+            <div class="content-box table-scroll">
+                <table class="staff-table" id="students-table">
+                    <thead>
+                        <tr>
+                            <th>Student ID</th>
+                            <th>Name</th>
+                            <th>Course</th>
+                            <th>Year</th>
+                            <th>Section</th>
+                            <th class="hide-mobile">Account</th>
+                            <th class="actions-head">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="students-body"></tbody>
+                </table>
+                <div id="students-empty" class="empty-state hidden">
+                    <p class="sub-text" id="students-empty-text">No students found.</p>
+                </div>
+            </div>
+
+            <!-- Add / Edit popover -->
+            <div id="student-popover" class="id-form-popover popover-wide" popover="manual">
+                <div class="popover-header">
+                    <h2 id="student-form-title">Add Student</h2>
+                    <button type="button" class="btn-icon" data-close-popover aria-label="Close">
+                        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="var(--text-primary)"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+                    </button>
+                </div>
+                <form class="id-form-body" id="student-form" autocomplete="off" novalidate>
+                    <div class="form-grid">
+                        <div class="admin-form-group">
+                            <label for="f-stuId">Student ID <span class="required">*</span></label>
+                            <input id="f-stuId" name="stuId" class="admin-input" inputmode="numeric" maxlength="6" placeholder="6 digits" required>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-birthday">Birthday <span class="required">*</span></label>
+                            <input id="f-birthday" name="birthday" type="date" class="admin-input" required>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-firstName">First name <span class="required">*</span></label>
+                            <input id="f-firstName" name="firstName" class="admin-input" maxlength="50" required>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-middleName">Middle name</label>
+                            <input id="f-middleName" name="middleName" class="admin-input" maxlength="50">
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-lastName">Last name <span class="required">*</span></label>
+                            <input id="f-lastName" name="lastName" class="admin-input" maxlength="50" required>
+                        </div>
+                        <div class="admin-form-group span-all">
+                            <label for="f-course">Course <span class="required">*</span></label>
+                            <select id="f-course" name="course" class="admin-input" required></select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-yearLevel">Year level <span class="required">*</span></label>
+                            <select id="f-yearLevel" name="yearLevel" class="admin-input" required>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="f-section">Section <span class="required">*</span></label>
+                            <input id="f-section" name="section" class="admin-input" maxlength="2" placeholder="e.g. E" required>
+                        </div>
+                        <div class="admin-form-group span-all">
+                            <label for="f-email">Email</label>
+                            <input id="f-email" name="email" type="email" class="admin-input" maxlength="254" placeholder="Optional">
+                        </div>
+                    </div>
+                    <p id="student-form-message" class="admin-inline-message" role="alert"></p>
+                    <div class="admin-action-row">
+                        <button type="button" class="btn-secondary" data-close-popover>Cancel</button>
+                        <button type="submit" class="btn-primary" id="student-form-submit">Save</button>
+                    </div>
+                </form>
+            </div>
+
+            <!-- Delete confirmation popover -->
+            <div id="delete-popover" class="id-form-popover" popover="manual">
+                <div class="popover-header">
+                    <h2>Delete Student</h2>
+                    <button type="button" class="btn-icon" data-close-popover aria-label="Close">
+                        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="var(--text-primary)"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+                    </button>
+                </div>
+                <div class="id-form-body">
+                    <p>Delete <strong id="delete-name"></strong> (<span id="delete-stuid"></span>)?</p>
+                    <p class="sub-text">This permanently removes the student, all of their grades, their ID applications
+                        and the uploaded ID photo and COR files. It cannot be undone.</p>
+                    <p id="delete-message" class="admin-inline-message" role="alert"></p>
+                    <div class="admin-action-row">
+                        <button type="button" class="btn-secondary" data-close-popover>Cancel</button>
+                        <button type="button" class="btn-danger" id="delete-confirm-btn">Delete permanently</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="faculty-students.js"></script>
+    <script src="admin-layout.js"></script>
+</body>
+
+</html>

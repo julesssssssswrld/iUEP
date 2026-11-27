@@ -46,6 +46,11 @@ public class AuthController {
         return ResponseEntity.ok(authService.adminLogin(body.get("username"), body.get("password"), response));
     }
 
+    @PostMapping("/faculty-login")
+    public ResponseEntity<?> facultyLogin(@RequestBody Map<String, String> body, HttpServletResponse response) {
+        return ResponseEntity.ok(authService.facultyLogin(body.get("username"), body.get("password"), response));
+    }
+
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpServletResponse response) {
         authService.logout(response);

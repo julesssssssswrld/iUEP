@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="iUEP Faculty — Student profile and grades.">
+    <title>iUEP | Faculty — Student</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
+        rel="stylesheet">
+    <script src="utils.js"></script>
+    <script src="faculty-common.js"></script>
+</head>
+
+<body data-portal="faculty" data-page="faculty-students">
+
+    <div class="main">
+        <div class="content">
+            <a href="faculty-students.html" class="back-link">← All students</a>
+            <h1 id="admin-page-heading">Student</h1>
+            <p id="page-message" class="admin-inline-message" role="status"></p>
+
+            <!-- Profile -->
+            <div class="content-box admin-form-card" id="profile-card">
+                <h2 class="admin-form-card-title">Profile</h2>
+                <dl class="profile-grid">
+                    <div><dt>Student ID</dt><dd id="p-stuId">—</dd></div>
+                    <div><dt>Course</dt><dd id="p-course">—</dd></div>
+                    <div><dt>Year &amp; Section</dt><dd id="p-yearSection">—</dd></div>
+                    <div><dt>Birthday</dt><dd id="p-birthday">—</dd></div>
+                    <div><dt>Email</dt><dd id="p-email">—</dd></div>
+                    <div><dt>Portal account</dt><dd id="p-registered">—</dd></div>
+                </dl>
+            </div>
+
+            <!-- Grades -->
+            <div class="content-box admin-form-card">
+                <div class="history-header-row">
+                    <h2 class="admin-form-card-title" style="margin-bottom:0;">Grades</h2>
+                    <button type="button" class="btn-primary" id="add-grade-btn">
+                        <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+                        Add Grade
+                    </button>
+                </div>
+                <div id="grades-container"></div>
+                <p id="grades-empty" class="sub-text empty-state hidden">No grades recorded yet.</p>
+            </div>
+
+            <!-- Grade popover -->
+            <div id="grade-popover" class="id-form-popover popover-wide" popover="manual">
+                <div class="popover-header">
+                    <h2 id="grade-form-title">Add Grade</h2>
+                    <button type="button" class="btn-icon" data-close-popover aria-label="Close">
+                        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="var(--text-primary)"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+                    </button>
+                </div>
+                <form class="id-form-body" id="grade-form" autocomplete="off" novalidate>
+                    <div class="form-grid">
+                        <div class="admin-form-group span-all">
+                            <label for="g-subjectCode">Subject <span class="required">*</span></label>
+                            <select id="g-subjectCode" name="subjectCode" class="admin-input" required></select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="g-grade">Grade <span class="required">*</span></label>
+                            <select id="g-grade" name="grade" class="admin-input" required>
+                                <option value="1.00">1.00</option>
+                                <option value="1.25">1.25</option>
+                                <option value="1.50">1.50</option>
+                                <option value="1.75">1.75</option>
+                                <option value="2.00">2.00</option>
+                                <option value="2.25">2.25</option>
+                                <option value="2.50">2.50</option>
+                                <option value="2.75">2.75</option>
+                                <option value="3.00">3.00</option>
+                                <option value="5.00">5.00</option>
+                                <option value="INC">INC</option>
+                                <option value="DRP">DRP</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="g-yearLevel">Year level <span class="required">*</span></label>
+                            <select id="g-yearLevel" name="yearLevel" class="admin-input" required>
+                                <option value="1">1</option>
+                                <option value="2">2</option>
+                                <option value="3">3</option>
+                                <option value="4">4</option>
+                                <option value="5">5</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="g-semester">Semester <span class="required">*</span></label>
+                            <select id="g-semester" name="semester" class="admin-input" required>
+                                <option value="1st Semester">1st Semester</option>
+                                <option value="2nd Semester">2nd Semester</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="g-academicYear">Academic year <span class="required">*</span></label>
+                            <input id="g-academicYear" name="academicYear" class="admin-input" placeholder="2025-2026" maxlength="9" required>
+                        </div>
+                    </div>
+                    <p id="grade-form-message" class="admin-inline-message" role="alert"></p>
+                    <div class="admin-action-row">
+                        <button type="button" class="btn-secondary" data-close-popover>Cancel</button>
+                        <button type="submit" class="btn-primary" id="grade-form-submit">Save</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="faculty-student.js"></script>
+    <script src="admin-layout.js"></script>
+</body>
+
+</html>

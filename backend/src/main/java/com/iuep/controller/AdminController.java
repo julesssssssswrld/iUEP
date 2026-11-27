@@ -1,6 +1,7 @@
 package com.iuep.controller;
 
 import com.iuep.service.AdminService;
+import com.iuep.security.AccessGuard;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -11,9 +12,17 @@ import java.util.Map;
 public class AdminController {
 
     private final AdminService adminService;
+    private final AccessGuard accessGuard;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, AccessGuard accessGuard) {
         this.adminService = adminService;
+        this.accessGuard = accessGuard;
+    }
+
+    /** The signed-in admin; the admin pages use it to check the session is still valid. */
+    @GetMapping("/me")
+    public ResponseEntity<?> me() {
+        return ResponseEntity.ok(adminService.getAdmin(accessGuard.currentStaffId(AccessGuard.ROLE_ADMIN)));
     }
 
     // ── Application Management ──

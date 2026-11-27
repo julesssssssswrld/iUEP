@@ -19,12 +19,15 @@ public class DataSeeder implements CommandLineRunner {
     private final UserRepository userRepo;
     private final GradeRepository gradeRepo;
     private final SubjectRepository subjectRepo;
+    private final FacultyRepository facultyRepo;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(AdminRepository adminRepo, CourseRepository courseRepo,
                       UserRepository userRepo, GradeRepository gradeRepo,
-                      SubjectRepository subjectRepo, PasswordEncoder passwordEncoder) {
+                      SubjectRepository subjectRepo, FacultyRepository facultyRepo,
+                      PasswordEncoder passwordEncoder) {
         this.adminRepo = adminRepo;
+        this.facultyRepo = facultyRepo;
         this.courseRepo = courseRepo;
         this.userRepo = userRepo;
         this.gradeRepo = gradeRepo;
@@ -35,6 +38,12 @@ public class DataSeeder implements CommandLineRunner {
     /** Students who have been removed from the demo roster. */
     private static final List<String> RETIRED_STUDENT_IDS = List.of("240456");
 
+    /**
+     * The seeded demo roster. Roster migration and random grade generation only ever touch
+     * these students, so students created by faculty are never altered on restart.
+     */
+    private static final Set<String> DEMO_STUDENT_IDS = Set.of("240475", "235828", "244556", "244530");
+
     /** Current class of the demo roster: BSIT - 3E. */
     private static final String ROSTER_YEAR = "3";
     private static final String ROSTER_SECTION = "E";
@@ -43,6 +52,7 @@ public class DataSeeder implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         seedDemoUsers();
+        seedFaculty();
         migrateRoster();
         seedCourses();
         seedSubjects();
@@ -76,6 +86,7 @@ public class DataSeeder implements CommandLineRunner {
             });
         }
         for (User u : userRepo.findAll()) {
+            if (!DEMO_STUDENT_IDS.contains(u.getStuId())) continue;
             boolean oldClass = "BSIT".equalsIgnoreCase(u.getCourse())
                     && "2".equals(u.getYearLevel()) && "C".equalsIgnoreCase(u.getSection());
             if (!oldClass) continue;
@@ -112,6 +123,18 @@ public class DataSeeder implements CommandLineRunner {
             admin.setRole("id_production");
             adminRepo.save(admin);
         }
+    }
+
+    /** Demo professor account for the faculty dashboard (development only — change for deployment). */
+    private void seedFaculty() {
+        if (facultyRepo.count() > 0) return;
+        log.info("[Seeder] Seeding default faculty account...");
+        Faculty f = new Faculty();
+        f.setUsername("faculty");
+        f.setPasswordHash(passwordEncoder.encode("faculty123"));
+        f.setFirstName("Demo");
+        f.setLastName("Professor");
+        facultyRepo.save(f);
     }
 
     private void seedCourses() {
@@ -272,8 +295,9 @@ public class DataSeeder implements CommandLineRunner {
     // ── Grade Seeding ──
 
     private void seedGrades() {
-        // Only students without grades get random ones (so real/edited data is never overwritten)
+        // Only demo-roster students without grades get random ones (real/edited or faculty-created data is never touched)
         List<User> allUsers = userRepo.findAll().stream()
+                .filter(u -> DEMO_STUDENT_IDS.contains(u.getStuId()))
                 .filter(u -> !gradeRepo.existsByStuId(u.getStuId())).toList();
         if (allUsers.isEmpty()) return;
 

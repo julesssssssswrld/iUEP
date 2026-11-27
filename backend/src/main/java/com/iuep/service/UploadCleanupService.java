@@ -9,8 +9,11 @@ import org.springframework.stereotype.Service;
 
 import jakarta.annotation.PostConstruct;
 import java.io.File;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Collection;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
@@ -83,5 +86,45 @@ public class UploadCleanupService {
         }
 
         log.info("[UploadCleanup] Done. Scanned={}, Deleted={}", scanned, deleted);
+    }
+
+    private static final String ID_APP_URL_PREFIX = "/uploads/id-applications/";
+
+    /**
+     * Deletes the files behind the given DB paths (e.g. "/uploads/id-applications/abc.jpg").
+     * Only plain file names directly inside the id-applications folder are accepted, so a
+     * crafted path (e.g. containing ".." or a sub-folder) can never delete anything else.
+     * Null, blank or non-upload values (such as legacy base64 data) are ignored.
+     *
+     * @return number of files actually deleted
+     */
+    public int deleteUploads(Collection<String> dbPaths) {
+        if (dbPaths == null || dbPaths.isEmpty()) return 0;
+        Path idAppDir = Paths.get(uploadDir, "id-applications").toAbsolutePath().normalize();
+        int deleted = 0;
+
+        for (String dbPath : dbPaths) {
+            if (dbPath == null || !dbPath.startsWith(ID_APP_URL_PREFIX)) continue;
+            String fileName = dbPath.substring(ID_APP_URL_PREFIX.length());
+            if (fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\")
+                    || fileName.contains("..") || fileName.indexOf('\0') >= 0) {
+                log.warn("[UploadCleanup] Refusing to delete suspicious path: {}", dbPath);
+                continue;
+            }
+            Path target = idAppDir.resolve(fileName).normalize();
+            if (!idAppDir.equals(target.getParent())) {
+                log.warn("[UploadCleanup] Refusing to delete path outside upload dir: {}", dbPath);
+                continue;
+            }
+            try {
+                if (Files.deleteIfExists(target)) {
+                    deleted++;
+                    log.info("[UploadCleanup] Deleted upload of removed student: {}", fileName);
+                }
+            } catch (IOException | SecurityException e) {
+                log.warn("[UploadCleanup] Failed to delete {}: {}", fileName, e.getMessage());
+            }
+        }
+        return deleted;
     }
 }

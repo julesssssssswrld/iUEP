@@ -1,6 +1,7 @@
 package com.iuep.controller;
 
 import com.iuep.entity.User;
+import com.iuep.security.AccessGuard;
 import com.iuep.service.UserService;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -13,13 +14,16 @@ import java.util.Map;
 public class UserController {
 
     private final UserService userService;
+    private final AccessGuard accessGuard;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, AccessGuard accessGuard) {
         this.userService = userService;
+        this.accessGuard = accessGuard;
     }
 
     @GetMapping("/{stuId}")
     public ResponseEntity<?> getUser(@PathVariable String stuId) {
+        accessGuard.requireSelfOrStaff(stuId);
         User user = userService.getUser(stuId);
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", user.getId());
@@ -40,16 +44,19 @@ public class UserController {
 
     @PatchMapping("/{stuId}/profile-pic")
     public ResponseEntity<?> updateProfilePic(@PathVariable String stuId, @RequestBody Map<String, String> body) {
+        accessGuard.requireSelf(stuId);
         return ResponseEntity.ok(userService.updateProfilePic(stuId, body.get("profilePic")));
     }
 
     @PatchMapping("/{stuId}/username")
     public ResponseEntity<?> updateUsername(@PathVariable String stuId, @RequestBody Map<String, String> body) {
+        accessGuard.requireSelf(stuId);
         return ResponseEntity.ok(userService.updateUsername(stuId, body.get("username")));
     }
 
     @PatchMapping("/{stuId}/password")
     public ResponseEntity<?> updatePassword(@PathVariable String stuId, @RequestBody Map<String, String> body) {
+        accessGuard.requireSelf(stuId);
         return ResponseEntity.ok(userService.updatePassword(stuId, body.get("currentPassword"), body.get("newPassword")));
     }
 }

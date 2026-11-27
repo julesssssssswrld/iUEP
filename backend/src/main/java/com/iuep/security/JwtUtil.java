@@ -46,6 +46,10 @@ public class JwtUtil {
         return generateToken(adminId.toString(), "ADMIN", Map.of("username", username));
     }
 
+    public String generateFacultyToken(Long facultyId, String username) {
+        return generateToken(facultyId.toString(), "FACULTY", Map.of("username", username));
+    }
+
     public Claims parseToken(String token) {
         return Jwts.parser()
                 .verifyWith(key)

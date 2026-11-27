@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="iUEP Faculty — Account settings.">
+    <title>iUEP | Faculty — Account</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap"
+        rel="stylesheet">
+    <script src="utils.js"></script>
+    <script src="faculty-common.js"></script>
+</head>
+
+<body data-portal="faculty" data-page="faculty-account">
+
+    <div class="main">
+        <div class="content">
+            <h1 id="admin-page-heading">Account Settings</h1>
+            <p class="sub-text" style="margin-bottom: var(--space-xl);">Your faculty account details.</p>
+
+            <div class="content-box admin-form-card">
+                <h2 class="admin-form-card-title">Profile</h2>
+                <dl class="profile-grid">
+                    <div><dt>Name</dt><dd id="a-name">—</dd></div>
+                    <div><dt>Username</dt><dd id="a-username">—</dd></div>
+                    <div><dt>Department</dt><dd id="a-department">—</dd></div>
+                    <div><dt>Email</dt><dd id="a-email">—</dd></div>
+                </dl>
+            </div>
+
+            <div class="content-box admin-form-card">
+                <h2 class="admin-form-card-title">Change Password</h2>
+                <form id="password-form" autocomplete="off" novalidate>
+                    <div class="admin-form-group" style="max-width:24rem;">
+                        <label for="current-password">Current Password</label>
+                        <input type="password" id="current-password" class="admin-input" autocomplete="current-password" required>
+                    </div>
+                    <div class="admin-form-group" style="max-width:24rem; margin-top:var(--space-md);">
+                        <label for="new-password">New Password</label>
+                        <input type="password" id="new-password" class="admin-input" placeholder="At least 8 characters" minlength="8" maxlength="72" autocomplete="new-password" required>
+                    </div>
+                    <div class="admin-form-group" style="max-width:24rem; margin-top:var(--space-md);">
+                        <label for="confirm-password">Confirm New Password</label>
+                        <input type="password" id="confirm-password" class="admin-input" autocomplete="new-password" required>
+                    </div>
+                    <div class="admin-form-actions">
+                        <button type="submit" class="btn-primary" id="password-submit">Update Password</button>
+                    </div>
+                </form>
+                <p id="password-message" class="admin-inline-message" role="alert"></p>
+            </div>
+
+            <div class="content-box admin-form-card admin-logout-card">
+                <h2 class="admin-form-card-title" style="color: var(--text-primary);">Session</h2>
+                <p class="sub-text" style="margin-bottom: var(--space-lg);">Sign out of the faculty portal.</p>
+                <button type="button" class="btn-danger" id="logout-btn">
+                    <svg xmlns="http://www.w3.org/2000/svg" height="18px" viewBox="0 -960 960 960" width="18px" fill="currentColor">
+                        <path d="M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h280v80H200v560h280v80H200Zm440-160-55-58 102-102H360v-80h327L585-622l55-58 200 200-200 200Z"/>
+                    </svg>
+                    Logout
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script src="faculty-account.js"></script>
+    <script src="admin-layout.js"></script>
+</body>
+
+</html>

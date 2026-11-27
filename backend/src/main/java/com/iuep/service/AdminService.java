@@ -89,6 +89,17 @@ public class AdminService {
 
     // ── Admin Credential Management ──
 
+    /** One admin's public details (same fields the admin login returns). */
+    public Map<String, Object> getAdmin(Long id) {
+        var a = adminRepo.findById(id).orElseThrow(() -> ApiException.unauthorized("Admin account no longer exists."));
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", a.getId());
+        m.put("username", a.getUsername());
+        m.put("displayName", a.getDisplayName());
+        m.put("role", a.getRole());
+        return m;
+    }
+
     public List<Map<String, Object>> listAdmins() {
         return adminRepo.findAll().stream().map(a -> {
             Map<String, Object> m = new LinkedHashMap<>();

@@ -25,5 +25,10 @@ public interface GradeRepository extends JpaRepository<StudentGrade, Long> {
 
     boolean existsByStuId(String stuId);
 
+    List<StudentGrade> findByStuIdAndSubject_IdAndSemesterAndAcademicYear(
+            String stuId, Long subjectId, String semester, String academicYear);
+
+    long countByStuId(String stuId);
+
     void deleteAllByStuId(String stuId);
 }

@@ -428,6 +428,53 @@ function advanceToStep(step, DOM) {
 }
 
 /* ══════════════════════════════════════════════
+ *  STAFF PORTALS (admin.html, faculty.html)
+ * ══════════════════════════════════════════════ */
+
+const STAFF_PORTALS = {
+    admin: {
+        meUrl: '/api/admin/me',
+        sessionKey: 'iUEP_admin_session',
+        home: 'admin-id.html',
+        pagePrefix: 'admin-',
+        toSession: (a) => ({ id: a.id, username: a.username, displayName: a.displayName, role: a.role, isAdmin: true }),
+    },
+    faculty: {
+        meUrl: '/api/faculty/me',
+        sessionKey: 'iUEP_faculty_session',
+        home: 'faculty-students.html',
+        pagePrefix: 'faculty-',
+        toSession: (f) => ({ id: f.id, username: f.username, displayName: f.displayName, department: f.department, isFaculty: true }),
+    },
+};
+
+/** Where to go after signing in: the page that sent us here (?next=), if it belongs to this portal. */
+function staffNextPage(portal) {
+    const next = new URLSearchParams(window.location.search).get('next') || '';
+    const samePortalPage = /^[a-z-]+\.html(\?[\w=&%.-]*)?$/.test(next) && next.startsWith(portal.pagePrefix);
+    return samePortalPage ? next : portal.home;
+}
+
+function startStaffSession(portal, account) {
+    sessionStorage.setItem(portal.sessionKey, JSON.stringify(portal.toSession(account)));
+}
+
+/** Skips the login form when the browser still has a valid session cookie for this portal. */
+async function resumeStaffSession(portal) {
+    try {
+        const res = await fetch(portal.meUrl, { headers: { Accept: 'application/json' } });
+        if (!res.ok) {
+            sessionStorage.removeItem(portal.sessionKey);
+            return;
+        }
+        startStaffSession(portal, await res.json());
+        window.location.replace(staffNextPage(portal));
+    } catch {
+        /* server unreachable: just show the login form */
+    }
+}
+
+/* ══════════════════════════════════════════════
  *  ADMIN LOGIN PAGE
  * ══════════════════════════════════════════════ */
 
@@ -439,6 +486,8 @@ function initAdminLogin() {
     const messageEl = document.getElementById('admin-login-message');
 
     if (!form) return; // Not on admin login page
+
+    resumeStaffSession(STAFF_PORTALS.admin);
 
     // Login submission
     form.addEventListener('submit', async (e) => {
@@ -469,18 +518,62 @@ function initAdminLogin() {
             if (result.success) {
                 showMessage(messageEl, 'Access granted. Redirecting...', 'success');
 
-                // Store admin session
-                const adminSession = {
-                    id: result.admin.id,
-                    username: result.admin.username,
-                    displayName: result.admin.displayName,
-                    role: result.admin.role,
-                    isAdmin: true,
-                };
-                sessionStorage.setItem('iUEP_admin_session', JSON.stringify(adminSession));
-
+                startStaffSession(STAFF_PORTALS.admin, result.admin);
                 setTimeout(() => {
-                    window.location.href = 'admin-id.html';
+                    window.location.replace(staffNextPage(STAFF_PORTALS.admin));
+                }, 800);
+            }
+        } catch (err) {
+            showMessage(messageEl, err.message);
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Sign In';
+        }
+    });
+}
+
+/* ══════════════════════════════════════════════
+ *  FACULTY LOGIN PAGE
+ * ══════════════════════════════════════════════ */
+
+function initFacultyLogin() {
+    const form = document.getElementById('faculty-login-form');
+    if (!form) return; // Not on faculty login page
+
+    resumeStaffSession(STAFF_PORTALS.faculty);
+
+    const usernameInput = document.getElementById('faculty-login-username');
+    const passwordInput = document.getElementById('faculty-login-password');
+    const submitBtn = document.getElementById('faculty-login-submit');
+    const messageEl = document.getElementById('faculty-login-message');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideMessage(messageEl);
+
+        const username = usernameInput.value.trim();
+        const password = passwordInput.value;
+
+        if (!username) {
+            showMessage(messageEl, 'Please enter your faculty username.');
+            usernameInput.focus();
+            return;
+        }
+        if (!password) {
+            showMessage(messageEl, 'Please enter your password.');
+            passwordInput.focus();
+            return;
+        }
+
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Signing in...';
+
+        try {
+            const result = await authFetch('/faculty-login', { username, password });
+            if (result.success) {
+                showMessage(messageEl, 'Welcome. Redirecting...', 'success');
+                startStaffSession(STAFF_PORTALS.faculty, result.faculty);
+                setTimeout(() => {
+                    window.location.replace(staffNextPage(STAFF_PORTALS.faculty));
                 }, 800);
             }
         } catch (err) {
@@ -499,6 +592,7 @@ function initAuth() {
     initLogin();
     initSignup();
     initAdminLogin();
+    initFacultyLogin();
 }
 
 if (document.readyState === 'loading') {

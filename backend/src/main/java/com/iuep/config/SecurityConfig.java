@@ -72,6 +72,8 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/grades/**").authenticated()
                 // Admin endpoints require ADMIN role
                 .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                // Faculty (professor) dashboard
+                .requestMatchers("/api/faculty/**").hasRole("FACULTY")
                 // Protected write operations
                 .requestMatchers(HttpMethod.PATCH, "/api/users/**").authenticated()
                 .requestMatchers(HttpMethod.POST, "/api/id-application").authenticated()

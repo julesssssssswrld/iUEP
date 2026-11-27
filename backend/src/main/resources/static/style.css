@@ -2789,3 +2789,228 @@ input:checked+.slider::before {
 }
 
 
+/* ----------------------------------------------
+ *  26. Faculty Portal & staff tables
+ * ---------------------------------------------- */
+
+.table-scroll {
+    overflow-x: auto;
+}
+
+.staff-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: var(--font-body);
+}
+
+.staff-table th {
+    text-align: left;
+    padding: var(--space-md);
+    font-weight: 700;
+    font-size: var(--font-sm);
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    border-bottom: var(--default-border);
+    white-space: nowrap;
+}
+
+.staff-table td {
+    padding: var(--space-md);
+    border-bottom: 1px solid var(--border-color);
+    vertical-align: middle;
+}
+
+.staff-table tbody tr:hover {
+    background-color: var(--hover-bg);
+}
+
+.staff-table .row-actions {
+    display: flex;
+    gap: var(--space-xs);
+    justify-content: flex-end;
+}
+
+.staff-table .row-actions .btn-icon {
+    width: 2.25rem;
+    height: 2.25rem;
+    flex: 0 0 2.25rem;
+    justify-content: center;
+}
+
+.staff-table .actions-head {
+    text-align: right;
+}
+
+.staff-table tr.row-error td {
+    background: color-mix(in srgb, #ef4444 8%, transparent);
+}
+
+.cell-error {
+    color: #dc2626;
+    font-size: var(--font-sm);
+    font-weight: 600;
+}
+
+.empty-state {
+    text-align: center;
+    padding: var(--space-2xl);
+}
+
+.badge {
+    display: inline-block;
+    padding: 0.15rem 0.6rem;
+    border-radius: 999px;
+    font-size: var(--font-sm);
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.badge-ok {
+    background: color-mix(in srgb, #22c55e 12%, transparent);
+    color: #16a34a;
+}
+
+.badge-muted {
+    background: var(--hover-bg);
+    color: var(--text-secondary);
+}
+
+/* Popovers that hold a form */
+.popover-wide {
+    width: min(40rem, 95vw);
+}
+
+.popover-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: var(--space-lg) var(--space-xl);
+    border-bottom: var(--default-border);
+}
+
+.popover-header h2 {
+    font-size: var(--font-h2);
+}
+
+.form-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+    gap: var(--space-md);
+}
+
+.form-grid .admin-form-group {
+    min-width: 0;
+}
+
+.form-grid .span-all {
+    grid-column: 1 / -1;
+}
+
+/* Student profile card */
+.profile-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+    gap: var(--space-md) var(--space-xl);
+    margin: 0;
+}
+
+.profile-grid dt {
+    font-size: var(--font-sm);
+    color: var(--text-secondary);
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+}
+
+.profile-grid dd {
+    margin: var(--space-xs) 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.grade-group-title {
+    font-size: var(--font-body);
+    font-weight: 700;
+    color: var(--uep-blue);
+    margin: var(--space-lg) 0 var(--space-sm);
+}
+
+.back-link {
+    color: var(--uep-blue);
+    font-weight: 600;
+    text-decoration: none;
+    font-size: var(--font-sm);
+    margin-bottom: var(--space-md);
+    display: inline-block;
+}
+
+.import-drop {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-md);
+    align-items: center;
+}
+
+@media (max-width: 768px) {
+    .staff-table .hide-mobile {
+        display: none;
+    }
+}
+
+/* Search box inside a filter column: the base rule's flex-basis would set its height here */
+.history-filters #admin-search-input {
+    flex: none;
+    max-width: none;
+}
+
+/* Staff tables keep IDs and codes left-aligned under their headers (the grades page centers .code-column) */
+.staff-table .code-column {
+    width: auto;
+    text-align: left;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+/* File picker on the import page */
+.import-dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xs);
+    padding: var(--space-xl) var(--space-lg);
+    border: 2px dashed var(--border-color);
+    border-radius: 1rem;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.import-dropzone:hover,
+.import-dropzone.dragging,
+.import-dropzone:focus-within {
+    border-color: var(--uep-blue);
+    background-color: var(--hover-bg);
+}
+
+.import-dropzone-title {
+    font-weight: 600;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.import-dropzone + .import-drop {
+    margin-top: var(--space-md);
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+    border: 0;
+}

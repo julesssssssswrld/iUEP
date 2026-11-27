@@ -1,8 +1,8 @@
 'use strict';
 
 /**
- * @fileoverview Admin layout module for the iUEP portal.
- * Injects the admin-specific header (with role badge) and sidebar.
+ * @fileoverview Staff layout module for the iUEP admin and faculty portals.
+ * Injects the portal header and sidebar; <body data-portal="faculty"> selects the faculty portal.
  * Reuses the shared theme system from utils.js.
  */
 
@@ -31,6 +31,45 @@ const ADMIN_NAV_ITEMS = [
     },
 ];
 
+const ACCOUNT_ICON = ADMIN_NAV_ITEMS[ADMIN_NAV_ITEMS.length - 1].icon;
+
+const FACULTY_NAV_ITEMS = [
+    { id: 'faculty-students', label: 'Students', href: 'faculty-students.html', icon: 'M40-160v-112q0-34 17.5-62.5T104-378q62-31 126-46.5T360-440q66 0 130 15.5T616-378q29 15 46.5 43.5T680-272v112H40Zm720 0v-120q0-44-24.5-84.5T666-434q51 6 96 20.5t84 35.5q36 20 55 44.5t19 53.5v120H760ZM360-480q-66 0-113-47t-47-113q0-66 47-113t113-47q66 0 113 47t47 113q0 66-47 113t-113 47Zm400-160q0 66-47 113t-113 47q-11 0-28-2.5t-28-5.5q27-32 41.5-71t14.5-81q0-42-14.5-81T544-792q14-5 28-6.5t28-1.5q66 0 113 47t47 113ZM120-240h480v-32q0-11-5.5-20T580-306q-54-27-109-40.5T360-360q-56 0-111 13.5T140-306q-9 5-14.5 14t-5.5 20v32Zm240-320q33 0 56.5-23.5T440-640q0-33-23.5-56.5T360-720q-33 0-56.5 23.5T280-640q0 33 23.5 56.5T360-560Zm0 320Zm0-400Z' },
+    { id: 'faculty-import', label: 'Import Students', href: 'faculty-import.html', icon: 'M440-320v-326L336-542l-56-58 200-200 200 200-56 58-104-104v326h-80ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z' },
+    { id: 'faculty-account', label: 'Account Settings', href: 'faculty-account.html', icon: ACCOUNT_ICON },
+];
+
+/**
+ * Pages pick their portal with <body data-portal="faculty">; anything else is the admin portal.
+ * Each portal has its own nav, landing page, session key and login page.
+ */
+const PORTALS = {
+    admin: {
+        navItems: ADMIN_NAV_ITEMS,
+        homeHref: 'admin-id.html',
+        defaultPage: 'admin-queue',
+        defaultName: 'ID Office Admin',
+        sessionKey: 'iUEP_admin_session',
+        sessionFlag: 'isAdmin',
+        loginHref: 'admin.html',
+        meEndpoint: '/admin/me',
+    },
+    faculty: {
+        navItems: FACULTY_NAV_ITEMS,
+        homeHref: 'faculty-students.html',
+        defaultPage: 'faculty-students',
+        defaultName: 'Faculty Portal',
+        sessionKey: 'iUEP_faculty_session',
+        sessionFlag: 'isFaculty',
+        loginHref: 'faculty.html',
+        meEndpoint: '/faculty/me',
+    },
+};
+
+function currentPortal() {
+    return PORTALS[document.body && document.body.dataset.portal] || PORTALS.admin;
+}
+
 /* ----------------------------------------------
  *  SVG Icon Templates (reused from student layout)
  * ---------------------------------------------- */
@@ -51,10 +90,11 @@ const PLACEHOLDER_IMG = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAA
  * ---------------------------------------------- */
 
 function buildAdminHeaderHTML() {
+    const portal = currentPortal();
     return `
     <header id="header">
         <div id="header-left">
-            <a href="admin-id.html">
+            <a href="${portal.homeHref}">
                 <img src="Figma/iUEP Logo 2 - Transparent.png" alt="iUEP Logo" id="iUEP-logo-img">
             </a>
             <div class="header-left-text">
@@ -71,7 +111,7 @@ function buildAdminHeaderHTML() {
 
             <div id="user-preview">
                 <div class="user-preview-text">
-                    <h2>ID Office Admin</h2>
+                    <h2>${portal.defaultName}</h2>
                 </div>
             </div>
         </div>
@@ -79,7 +119,7 @@ function buildAdminHeaderHTML() {
 }
 
 function buildAdminSidebarHTML(currentPageId) {
-    const navLinks = ADMIN_NAV_ITEMS.map((item) => {
+    const navLinks = currentPortal().navItems.map((item) => {
         const isActive = item.id === currentPageId;
         const iconFill = isActive ? 'var(--uep-blue)' : 'var(--text-secondary)';
 
@@ -140,26 +180,73 @@ function updateThemeIcons(theme) {
  *  Admin Session Guard
  * ---------------------------------------------- */
 
-function getAdminSession() {
+function readPortalSession(portal) {
     try {
-        return JSON.parse(sessionStorage.getItem('iUEP_admin_session'));
+        const session = JSON.parse(sessionStorage.getItem(portal.sessionKey));
+        return session && session[portal.sessionFlag] ? session : null;
     } catch {
         return null;
     }
 }
 
-function requireAdminAuth() {
-    const session = getAdminSession();
-    if (!session || !session.isAdmin) {
-        window.location.href = 'admin-login.html';
+function getAdminSession() {
+    return readPortalSession(PORTALS.admin);
+}
+
+function getFacultySession() {
+    return readPortalSession(PORTALS.faculty);
+}
+
+/** Sends the browser to the portal's login page, remembering the page to come back to. */
+function redirectToLogin(portal = currentPortal()) {
+    sessionStorage.removeItem(portal.sessionKey);
+    const here = window.location.pathname.split('/').pop() + window.location.search;
+    window.location.replace(`${portal.loginHref}?next=${encodeURIComponent(here)}`);
+}
+
+/**
+ * Redirects to the portal's login page when there is no session for the current portal.
+ * A stored session is then re-checked with the server in the background, so an expired
+ * or signed-out cookie also ends up on the login page.
+ */
+function requirePortalAuth() {
+    const portal = currentPortal();
+    const session = readPortalSession(portal);
+    if (!session) {
+        redirectToLogin(portal);
         return null;
     }
+    verifyPortalSession(portal);
     return session;
 }
 
-function adminLogout() {
-    sessionStorage.removeItem('iUEP_admin_session');
-    window.location.href = 'admin-login.html';
+async function verifyPortalSession(portal) {
+    try {
+        const res = await fetch(`/api${portal.meEndpoint}`, { headers: { Accept: 'application/json' } });
+        if (res.status >= 400 && res.status < 500) redirectToLogin(portal);
+    } catch {
+        /* offline or server down: keep the page, API calls will show their own errors */
+    }
+}
+
+function requireAdminAuth() {
+    return requirePortalAuth();
+}
+
+function requireFacultyAuth() {
+    return requirePortalAuth();
+}
+
+/** Clears the portal session and the auth cookie, then returns to the login page. */
+async function adminLogout() {
+    const portal = currentPortal();
+    sessionStorage.removeItem(portal.sessionKey);
+    try {
+        await fetch('/api/auth/logout', { method: 'POST' });
+    } catch {
+        /* still leave the page even if the request fails */
+    }
+    window.location.href = portal.loginHref;
 }
 
 /* ----------------------------------------------
@@ -167,7 +254,8 @@ function adminLogout() {
  * ---------------------------------------------- */
 
 function loadAdminHeader() {
-    const session = getAdminSession();
+    const portal = currentPortal();
+    const session = readPortalSession(portal);
 
     if (!document.getElementById('header')) {
         document.body.insertAdjacentHTML('afterbegin', buildAdminHeaderHTML());
@@ -175,7 +263,7 @@ function loadAdminHeader() {
         // Update display name from session
         if (session) {
             const nameEl = document.querySelector('#user-preview .user-preview-text h2');
-            if (nameEl) nameEl.textContent = session.displayName || 'Admin';
+            if (nameEl) nameEl.textContent = session.displayName || portal.defaultName;
         }
 
         const toggleBtn = document.getElementById('theme-toggle-btn');
@@ -202,7 +290,7 @@ function loadAdminHeader() {
 }
 
 function loadAdminSidebar() {
-    const currentPageId = document.body.dataset.page || 'admin-queue';
+    const currentPageId = document.body.dataset.page || currentPortal().defaultPage;
     const mainEl = document.querySelector('.main');
     if (mainEl) {
         mainEl.insertAdjacentHTML('afterbegin', buildAdminSidebarHTML(currentPageId));
@@ -210,8 +298,10 @@ function loadAdminSidebar() {
 }
 
 function initAdminLayout() {
-    // Guard: redirect if not authenticated as admin
-    if (!requireAdminAuth()) return;
+    // Guard: redirect if not authenticated for this portal (admin or faculty)
+    if (!requirePortalAuth()) return;
+    // A 401/403 from any API call may mean the session expired: re-check it (a wrong password also returns 401).
+    window.onApiAuthFailure = () => verifyPortalSession(currentPortal());
 
     loadAdminHeader();
     loadAdminSidebar();

@@ -1,9 +1,11 @@
 package com.iuep.service;
 
 import com.iuep.entity.Admin;
+import com.iuep.entity.Faculty;
 import com.iuep.entity.User;
 import com.iuep.exception.GlobalExceptionHandler.ApiException;
 import com.iuep.repository.AdminRepository;
+import com.iuep.repository.FacultyRepository;
 import com.iuep.repository.UserRepository;
 import com.iuep.security.JwtUtil;
 import jakarta.servlet.http.HttpServletResponse;
@@ -18,13 +20,15 @@ public class AuthService {
 
     private final UserRepository userRepo;
     private final AdminRepository adminRepo;
+    private final FacultyRepository facultyRepo;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
 
-    public AuthService(UserRepository userRepo, AdminRepository adminRepo,
+    public AuthService(UserRepository userRepo, AdminRepository adminRepo, FacultyRepository facultyRepo,
                        PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
         this.userRepo = userRepo;
         this.adminRepo = adminRepo;
+        this.facultyRepo = facultyRepo;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
     }
@@ -180,6 +184,31 @@ public class AuthService {
         adminData.put("role", admin.getRole());
 
         return Map.of("success", true, "admin", adminData);
+    }
+
+    /** Faculty (professor) login */
+    public Map<String, Object> facultyLogin(String username, String password, HttpServletResponse response) {
+        if (username == null || password == null || username.isBlank()) {
+            throw ApiException.badRequest("Username and password are required.");
+        }
+
+        Faculty faculty = facultyRepo.findByUsername(username.trim())
+                .orElseThrow(() -> ApiException.unauthorized("Invalid faculty credentials."));
+
+        if (!verifyPassword(password, faculty.getPasswordHash())) {
+            throw ApiException.unauthorized("Invalid faculty credentials.");
+        }
+
+        String token = jwtUtil.generateFacultyToken(faculty.getId(), faculty.getUsername());
+        setJwtCookie(response, token);
+
+        Map<String, Object> facultyData = new LinkedHashMap<>();
+        facultyData.put("id", faculty.getId());
+        facultyData.put("username", faculty.getUsername());
+        facultyData.put("displayName", faculty.getDisplayName());
+        facultyData.put("department", faculty.getDepartment());
+
+        return Map.of("success", true, "faculty", facultyData);
     }
 
     /** Logout — clear JWT cookie */
