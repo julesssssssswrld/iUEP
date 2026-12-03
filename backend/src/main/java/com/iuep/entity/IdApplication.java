@@ -14,13 +14,13 @@ public class IdApplication {
     @Column(name = "student_id", nullable = false)
     private String studentId;
 
-    @Column(nullable = false, columnDefinition = "TEXT DEFAULT 'uploaded'")
+    @Column(nullable = false)
     private String status = "uploaded";
 
-    @Column(name = "photo_base64", columnDefinition = "TEXT")
+    @Column(name = "photo_base64", columnDefinition = "LONGTEXT")
     private String photoBase64;
 
-    @Column(name = "cor_base64", columnDefinition = "TEXT")
+    @Column(name = "cor_base64", columnDefinition = "LONGTEXT")
     private String corBase64;
 
     @Column(name = "photo_path")
@@ -32,10 +32,10 @@ public class IdApplication {
     @Column(name = "library_id")
     private String libraryId;
 
-    @Column(name = "rejection_reason")
+    @Column(name = "rejection_reason", columnDefinition = "TEXT")
     private String rejectionReason;
 
-    @Column(name = "lost_reason")
+    @Column(name = "lost_reason", columnDefinition = "TEXT")
     private String lostReason;
 
     @Column(name = "submitted_at")

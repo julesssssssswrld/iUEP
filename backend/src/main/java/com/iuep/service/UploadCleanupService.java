@@ -1,6 +1,7 @@
 package com.iuep.service;
 
 import com.iuep.repository.IdApplicationRepository;
+import com.iuep.repository.UserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,25 +15,32 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
 
 /**
- * Scheduled service that scans the uploads directory and removes files
- * that are not referenced by any ID application record in the database.
+ * Scheduled service that scans the uploads directory and removes files that are not
+ * referenced by any record in the database (ID applications and profile pictures).
  */
 @Service
 public class UploadCleanupService {
 
     private static final Logger log = LoggerFactory.getLogger(UploadCleanupService.class);
 
+    private static final String ID_APP_FOLDER = "id-applications";
+    private static final List<String> FOLDERS = List.of(ID_APP_FOLDER, ProfilePictureStorage.FOLDER);
+
     private final IdApplicationRepository appRepo;
+    private final UserRepository userRepo;
 
     @Value("${app.upload-dir}")
     private String uploadDir;
 
-    public UploadCleanupService(IdApplicationRepository appRepo) {
+    public UploadCleanupService(IdApplicationRepository appRepo, UserRepository userRepo) {
         this.appRepo = appRepo;
+        this.userRepo = userRepo;
     }
 
     /** Run once on startup after a 30-second delay */
@@ -52,15 +60,20 @@ public class UploadCleanupService {
     }
 
     public void cleanup() {
-        log.info("[UploadCleanup] Starting orphan file scan...");
+        // The DB stores links like: /uploads/<folder>/filename.jpg
+        cleanFolder(ID_APP_FOLDER, link -> appRepo.existsByPhotoPathOrCorPath(link, link));
+        cleanFolder(ProfilePictureStorage.FOLDER, userRepo::existsByProfilePic);
+    }
+
+    private void cleanFolder(String folder, Predicate<String> isReferenced) {
+        log.info("[UploadCleanup] Starting orphan file scan of {}...", folder);
         int deleted = 0;
         int scanned = 0;
 
-        Path idAppDir = Paths.get(uploadDir, "id-applications").toAbsolutePath().normalize();
-        File dir = idAppDir.toFile();
+        File dir = folderPath(folder).toFile();
 
         if (!dir.exists() || !dir.isDirectory()) {
-            log.info("[UploadCleanup] Upload directory does not exist, skipping: {}", idAppDir);
+            log.info("[UploadCleanup] Upload directory does not exist, skipping: {}", dir);
             return;
         }
 
@@ -71,11 +84,7 @@ public class UploadCleanupService {
             if (file.isDirectory()) continue;
             scanned++;
 
-            // The DB stores paths like: /uploads/id-applications/filename.jpg
-            String dbPath = "/uploads/id-applications/" + file.getName();
-
-            boolean referenced = appRepo.existsByPhotoPathOrCorPath(dbPath, dbPath);
-            if (!referenced) {
+            if (!isReferenced.test("/uploads/" + folder + "/" + file.getName())) {
                 if (file.delete()) {
                     deleted++;
                     log.info("[UploadCleanup] Deleted orphan: {}", file.getName());
@@ -85,14 +94,16 @@ public class UploadCleanupService {
             }
         }
 
-        log.info("[UploadCleanup] Done. Scanned={}, Deleted={}", scanned, deleted);
+        log.info("[UploadCleanup] Done with {}. Scanned={}, Deleted={}", folder, scanned, deleted);
     }
 
-    private static final String ID_APP_URL_PREFIX = "/uploads/id-applications/";
+    private Path folderPath(String folder) {
+        return Paths.get(uploadDir, folder).toAbsolutePath().normalize();
+    }
 
     /**
-     * Deletes the files behind the given DB paths (e.g. "/uploads/id-applications/abc.jpg").
-     * Only plain file names directly inside the id-applications folder are accepted, so a
+     * Deletes the files behind the given DB links (e.g. "/uploads/id-applications/abc.jpg").
+     * Only plain file names directly inside a known upload folder are accepted, so a
      * crafted path (e.g. containing ".." or a sub-folder) can never delete anything else.
      * Null, blank or non-upload values (such as legacy base64 data) are ignored.
      *
@@ -100,26 +111,30 @@ public class UploadCleanupService {
      */
     public int deleteUploads(Collection<String> dbPaths) {
         if (dbPaths == null || dbPaths.isEmpty()) return 0;
-        Path idAppDir = Paths.get(uploadDir, "id-applications").toAbsolutePath().normalize();
         int deleted = 0;
 
         for (String dbPath : dbPaths) {
-            if (dbPath == null || !dbPath.startsWith(ID_APP_URL_PREFIX)) continue;
-            String fileName = dbPath.substring(ID_APP_URL_PREFIX.length());
+            if (dbPath == null) continue;
+            String folder = FOLDERS.stream()
+                    .filter(name -> dbPath.startsWith("/uploads/" + name + "/"))
+                    .findFirst().orElse(null);
+            if (folder == null) continue;
+            String fileName = dbPath.substring(("/uploads/" + folder + "/").length());
             if (fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\")
                     || fileName.contains("..") || fileName.indexOf('\0') >= 0) {
                 log.warn("[UploadCleanup] Refusing to delete suspicious path: {}", dbPath);
                 continue;
             }
-            Path target = idAppDir.resolve(fileName).normalize();
-            if (!idAppDir.equals(target.getParent())) {
+            Path dir = folderPath(folder);
+            Path target = dir.resolve(fileName).normalize();
+            if (!dir.equals(target.getParent())) {
                 log.warn("[UploadCleanup] Refusing to delete path outside upload dir: {}", dbPath);
                 continue;
             }
             try {
                 if (Files.deleteIfExists(target)) {
                     deleted++;
-                    log.info("[UploadCleanup] Deleted upload of removed student: {}", fileName);
+                    log.info("[UploadCleanup] Deleted upload: {}", fileName);
                 }
             } catch (IOException | SecurityException e) {
                 log.warn("[UploadCleanup] Failed to delete {}: {}", fileName, e.getMessage());

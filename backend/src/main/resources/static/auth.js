@@ -114,6 +114,7 @@ function initLogin() {
 let signupState = {
     currentStep: 1,
     stuId: null,
+    signupToken: null, // issued by the server once the birthday matches
     verified: false,
     emailVerified: false,
 };
@@ -231,6 +232,7 @@ function initSignup() {
 
             // Success — fill in student info and advance
             signupState.verified = true;
+            signupState.signupToken = result.signupToken;
             DOM.birthdayInput.disabled = true;
             DOM.birthdayInput.classList.remove('error');
             DOM.birthdayInput.classList.add('success');
@@ -266,7 +268,7 @@ function initSignup() {
         DOM.sendCodeBtn.textContent = 'Sending...';
 
         try {
-            await authFetch('/send-otp', { email, purpose: 'signup' });
+            await authFetch('/send-otp', { email, purpose: 'signup', signupToken: signupState.signupToken });
 
             showMessage(DOM.messageEl, 'Verification code sent to your email!', 'info');
             DOM.emailInput.disabled = true;
@@ -305,6 +307,7 @@ function initSignup() {
                 email: DOM.emailInput.value.trim(),
                 code,
                 purpose: 'signup',
+                signupToken: signupState.signupToken,
             });
 
             signupState.emailVerified = true;
@@ -360,6 +363,7 @@ function initSignup() {
                 username,
                 password,
                 email: DOM.emailInput.value.trim(),
+                signupToken: signupState.signupToken,
             });
 
             if (result.success) {

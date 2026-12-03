@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -32,8 +33,8 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<?> register(@RequestBody Map<String, String> body) {
-        return ResponseEntity.status(201).body(
-                authService.register(body.get("stuId"), body.get("username"), body.get("password"), body.get("email")));
+        return ResponseEntity.status(201).body(authService.register(body.get("stuId"), body.get("username"),
+                body.get("password"), body.get("email"), body.get("signupToken")));
     }
 
     @PostMapping("/login")
@@ -57,19 +58,30 @@ public class AuthController {
         return ResponseEntity.ok(Map.of("success", true));
     }
 
+    /** Signup codes (the default purpose) need the token from /verify-birthday. */
     @PostMapping("/send-otp")
     public ResponseEntity<?> sendOtp(@RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(otpService.sendOtp(body.get("email"), body.get("purpose")));
+        String purpose = Objects.requireNonNullElse(body.get("purpose"), "signup");
+        if (purpose.equals("signup")) {
+            return ResponseEntity.ok(authService.sendSignupCode(body.get("signupToken"), body.get("email")));
+        }
+        return ResponseEntity.ok(otpService.sendOtp(body.get("email"), purpose));
     }
 
     @PostMapping("/verify-otp")
     public ResponseEntity<?> verifyOtp(@RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(otpService.verifyOtp(body.get("email"), body.get("code"), body.get("purpose")));
+        String purpose = Objects.requireNonNullElse(body.get("purpose"), "signup");
+        if (purpose.equals("signup")) {
+            return ResponseEntity.ok(authService.verifySignupCode(
+                    body.get("signupToken"), body.get("email"), body.get("code")));
+        }
+        return ResponseEntity.ok(otpService.verifyOtp(body.get("email"), body.get("code"), purpose));
     }
 
     @PostMapping("/reset-password")
     public ResponseEntity<?> resetPassword(@RequestBody Map<String, String> body) {
-        return ResponseEntity.ok(authService.resetPassword(body.get("stuId"), body.get("newPassword")));
+        return ResponseEntity.ok(authService.resetPassword(
+                body.get("stuId"), body.get("newPassword"), body.get("resetToken")));
     }
 
     /** Look up the masked email for a student ID (for password recovery) */
@@ -95,8 +107,6 @@ public class AuthController {
      */
     @PostMapping("/verify-otp-for-recovery")
     public ResponseEntity<?> verifyOtpForRecovery(@RequestBody Map<String, String> body) {
-        String stuId = body.get("stuId");
-        String email = authService.getEmailForStudent(stuId);
-        return ResponseEntity.ok(otpService.verifyOtp(email, body.get("code"), "password_reset"));
+        return ResponseEntity.ok(authService.verifyRecoveryCode(body.get("stuId"), body.get("code")));
     }
 }

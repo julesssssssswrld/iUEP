@@ -5,6 +5,7 @@ import com.iuep.repository.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +13,7 @@ import java.time.LocalDate;
 import java.util.*;
 
 @Component
+@Order(1)
 public class DataSeeder implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
     private final AdminRepository adminRepo;
@@ -52,6 +54,7 @@ public class DataSeeder implements CommandLineRunner {
     @Transactional
     public void run(String... args) {
         seedDemoUsers();
+        seedAdmin();
         seedFaculty();
         migrateRoster();
         seedCourses();
@@ -67,9 +70,6 @@ public class DataSeeder implements CommandLineRunner {
         seedUser("235828", "Kent Jeanne", "Saradogan", "De Leon", "BSIT", ROSTER_YEAR, ROSTER_SECTION, "2000-11-21", "lampake000@gmail.com");
         seedUser("244556", "Keniel Drew", "Dimaculangan", "De Asis", "BSIT", ROSTER_YEAR, ROSTER_SECTION, "2005-12-20", "kenielddeasis@gmail.com");
         seedUser("244530", "Jovan", "Pabia", "Atencio", "BSIT", ROSTER_YEAR, ROSTER_SECTION, "2006-02-05", "jovanatencio17@gmail.com");
-
-        // Seed admin alongside users
-        seedAdmin();
     }
 
     /**

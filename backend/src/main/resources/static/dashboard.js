@@ -2,13 +2,26 @@
 
 /**
  * @fileoverview Dashboard logic for the iUEP home page.
- * Fetches live posts from the server API (backed by Apify scraper + SQLite)
+ * Fetches live posts from the server API (backed by Apify scraper + database)
  * and manages the department-filtered updates feed.
  */
 
 /* ──────────────────────────────────────────────
  *  Card Template (Uniform Horizontal)
  * ────────────────────────────────────────────── */
+
+/**
+ * Cuts text to at most `max` characters, ending in "..." when something was dropped.
+ * Counts whole code points: Facebook posts use emoji and styled letters, which
+ * `substring` can split in half.
+ * @param {string} text
+ * @param {number} max
+ * @returns {string}
+ */
+function ellipsize(text, max) {
+    const chars = Array.from(text);
+    return chars.length > max ? chars.slice(0, max - 3).join('') + '...' : text;
+}
 
 /**
  * Derives a short title from a Facebook post's text.
@@ -19,7 +32,7 @@
 function deriveTitle(text) {
     if (!text) return 'Untitled Post';
     const firstLine = text.split('\n').find((line) => line.trim().length > 0) || text;
-    return firstLine.length > 80 ? firstLine.substring(0, 77) + '...' : firstLine;
+    return ellipsize(firstLine, 80);
 }
 
 /**
@@ -48,8 +61,7 @@ function formatPostDate(isoDate) {
  * @returns {string}
  */
 function truncateExcerpt(text, max = 200) {
-    if (!text || text.length <= max) return text || '';
-    return text.substring(0, max - 3) + '...';
+    return ellipsize(text || '', max);
 }
 
 /**

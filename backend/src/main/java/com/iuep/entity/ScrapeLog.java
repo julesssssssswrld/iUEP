@@ -17,10 +17,9 @@ public class ScrapeLog {
     @Column(name = "scraped_at")
     private LocalDateTime scrapedAt;
 
-    @Column(name = "post_count", columnDefinition = "INTEGER DEFAULT 0")
+    @Column(name = "post_count")
     private Integer postCount = 0;
 
-    @Column(columnDefinition = "TEXT DEFAULT 'success'")
     private String status = "success";
 
     @PrePersist

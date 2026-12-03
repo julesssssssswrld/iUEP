@@ -6,6 +6,8 @@ import com.iuep.repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @Service
@@ -13,10 +15,15 @@ public class UserService {
 
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
+    private final ProfilePictureStorage pictures;
+    private final UploadCleanupService uploadCleanup;
 
-    public UserService(UserRepository userRepo, PasswordEncoder passwordEncoder) {
+    public UserService(UserRepository userRepo, PasswordEncoder passwordEncoder,
+                       ProfilePictureStorage pictures, UploadCleanupService uploadCleanup) {
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
+        this.pictures = pictures;
+        this.uploadCleanup = uploadCleanup;
     }
 
     public User getUser(String stuId) {
@@ -24,11 +31,28 @@ public class UserService {
                 .orElseThrow(() -> ApiException.notFound("User not found"));
     }
 
-    public Map<String, Object> updateProfilePic(String stuId, String profilePic) {
+    /**
+     * Replaces the profile picture: {@code image} is a new picture as a data URL, or null/blank
+     * to remove the current one. The picture goes to the uploads folder; the database gets its link.
+     */
+    public Map<String, Object> updateProfilePic(String stuId, String image) {
         User user = getUser(stuId);
-        user.setProfilePic(profilePic);
-        userRepo.save(user);
-        return Map.of("success", true);
+        String previous = user.getProfilePic();
+        String link = image == null || image.isBlank() ? null : pictures.save(image);
+        user.setProfilePic(link);
+        try {
+            userRepo.save(user);
+        } catch (RuntimeException e) {
+            if (link != null) uploadCleanup.deleteUploads(List.of(link));
+            throw e;
+        }
+        // Only after the new link is saved, so the database never points at a deleted file.
+        if (previous != null) uploadCleanup.deleteUploads(List.of(previous));
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("success", true);
+        result.put("profile_pic", link);
+        return result;
     }
 
     public Map<String, Object> updateUsername(String stuId, String username) {

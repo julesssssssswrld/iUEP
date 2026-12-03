@@ -11,8 +11,7 @@ public interface OtpCodeRepository extends JpaRepository<OtpCode, Long> {
             String email, String purpose, LocalDateTime now);
     void deleteByExpiresAtBefore(LocalDateTime now);
 
-    long countByEmailAndPurposeAndVerifiedFalseAndExpiresAtAfter(
-            String email, String purpose, LocalDateTime now);
+    long countByEmailAndPurposeAndCreatedAtAfter(String email, String purpose, LocalDateTime since);
 
     List<OtpCode> findAllByEmailAndPurposeAndVerifiedFalse(String email, String purpose);
 }

@@ -24,32 +24,29 @@ public class FbPost {
     private String deptLabel;
 
     @JsonProperty("page_name")
-    @Column(name = "page_name")
+    @Column(name = "page_name", columnDefinition = "TEXT")
     private String pageName;
 
     @JsonProperty("post_text")
-    @Column(name = "post_text", columnDefinition = "TEXT")
+    @Column(name = "post_text", columnDefinition = "MEDIUMTEXT")
     private String postText;
 
     @JsonProperty("post_url")
-    @Column(name = "post_url")
+    @Column(name = "post_url", columnDefinition = "TEXT")
     private String postUrl;
 
     @JsonProperty("image_url")
-    @Column(name = "image_url")
+    @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 
     @JsonProperty("post_date")
     @Column(name = "post_date")
     private String postDate;
 
-    @Column(columnDefinition = "INTEGER DEFAULT 0")
     private Integer likes = 0;
 
-    @Column(columnDefinition = "INTEGER DEFAULT 0")
     private Integer comments = 0;
 
-    @Column(columnDefinition = "INTEGER DEFAULT 0")
     private Integer shares = 0;
 
     @JsonProperty("scraped_at")

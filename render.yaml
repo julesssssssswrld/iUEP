@@ -8,3 +8,11 @@ services:
     dockerContext: ./backend
     dockerfilePath: ./backend/Dockerfile
     healthCheckPath: /api/health
+    # Render has no managed MySQL/MariaDB: point these at an external server.
+    envVars:
+      - key: DB_URL          # e.g. jdbc:mariadb://host:3306/iuep?sslMode=verify-full
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

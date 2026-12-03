@@ -13,6 +13,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -23,14 +24,22 @@ public class AuthService {
     private final FacultyRepository facultyRepo;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final SignupSessionService signups;
+    private final OtpService otpService;
+    private final ResetTokenService resetTokens;
 
     public AuthService(UserRepository userRepo, AdminRepository adminRepo, FacultyRepository facultyRepo,
-                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+                       PasswordEncoder passwordEncoder, JwtUtil jwtUtil,
+                       SignupSessionService signups, OtpService otpService,
+                       ResetTokenService resetTokens) {
         this.userRepo = userRepo;
         this.adminRepo = adminRepo;
         this.facultyRepo = facultyRepo;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.signups = signups;
+        this.otpService = otpService;
+        this.resetTokens = resetTokens;
     }
 
     /** Step 1: Check if student ID exists in the system */
@@ -61,7 +70,7 @@ public class AuthService {
         return result;
     }
 
-    /** Step 2: Verify student's birthday */
+    /** Step 2: Verify student's birthday. Success starts a signup and returns its token. */
     public Map<String, Object> verifyBirthday(String stuId, String birthday) {
         if (stuId == null || birthday == null) {
             throw ApiException.badRequest("Student ID and birthday are required.");
@@ -70,9 +79,16 @@ public class AuthService {
         User user = userRepo.findByStuId(stuId)
                 .orElseThrow(() -> ApiException.notFound("Student not found."));
 
+        if (user.getUsername() != null) {
+            throw ApiException.conflict("This student ID already has a registered account.");
+        }
+
+        // Keyed by the stored ID: the database also matches variants such as a trailing space.
+        signups.countBirthdayAttempt(user.getStuId());
         if (!birthday.equals(user.getBirthday())) {
             return Map.of("verified", false);
         }
+        signups.clearBirthdayAttempts(user.getStuId());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("verified", true);
@@ -82,11 +98,40 @@ public class AuthService {
         result.put("course", user.getCourse());
         result.put("yearLevel", user.getYearLevel());
         result.put("section", user.getSection());
+        result.put("signupToken", signups.start(user.getStuId()));
         return result;
     }
 
-    /** Step 4: Create account */
-    public Map<String, Object> register(String stuId, String username, String password, String email) {
+    /** Step 3a: Mail a code to the address the student wants on the account. */
+    public Map<String, Object> sendSignupCode(String signupToken, String email) {
+        signups.requireActive(signupToken);
+        String address = normalizeEmail(email);
+        if (address == null || !address.matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) {
+            throw ApiException.badRequest("Please enter a valid email address.");
+        }
+        signups.awaitCode(signupToken, address);
+        return otpService.sendOtp(address, "signup");
+    }
+
+    /** Step 3b: Check the mailed code and remember on the server that this address is verified. */
+    public Map<String, Object> verifySignupCode(String signupToken, String email, String code) {
+        signups.requireActive(signupToken);
+        String address = normalizeEmail(email);
+        if (address == null) {
+            throw ApiException.badRequest("Email and code are required.");
+        }
+        signups.requireCodeSentTo(signupToken, address);
+        Map<String, Object> result = otpService.verifyOtp(address, code, "signup");
+        signups.confirmEmail(signupToken, address);
+        return result;
+    }
+
+    /**
+     * Step 4: Create account. Refused unless steps 2 and 3 succeeded under {@code signupToken}.
+     * Synchronized so two requests cannot both claim the same student or username.
+     */
+    public synchronized Map<String, Object> register(String stuId, String username, String password,
+                                                     String email, String signupToken) {
         if (stuId == null || username == null || password == null) {
             throw ApiException.badRequest("All fields are required.");
         }
@@ -106,6 +151,9 @@ public class AuthService {
         }
 
         String trimmedStuId = stuId.trim();
+        String address = normalizeEmail(email);
+        signups.requireVerified(signupToken, trimmedStuId, address);
+
         User user = userRepo.findByStuId(trimmedStuId)
                 .orElseThrow(() -> ApiException.notFound("Student not found."));
 
@@ -117,9 +165,12 @@ public class AuthService {
             throw ApiException.conflict("Username already taken.");
         }
 
+        // Spent only now, so a taken username does not make the student verify all over again.
+        signups.consume(signupToken, trimmedStuId, address);
+
         user.setUsername(trimmedUsername);
         user.setPasswordHash(passwordEncoder.encode(password));
-        if (email != null) user.setEmail(email.trim().toLowerCase());
+        user.setEmail(address);
         userRepo.save(user);
 
         return Map.of("success", true, "message", "Account created successfully.");
@@ -217,14 +268,30 @@ public class AuthService {
                 "iUEP_token=; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=0");
     }
 
-    /** Password recovery — reset password after OTP verification */
-    public Map<String, Object> resetPassword(String stuId, String newPassword) {
+    /** Password recovery — check the code mailed to the account. Success returns a reset token. */
+    public Map<String, Object> verifyRecoveryCode(String stuId, String code) {
+        String email = getEmailForStudent(stuId);
+        User user = userRepo.findByStuId(stuId)
+                .orElseThrow(() -> ApiException.notFound("No student found with this ID."));
+        if (user.getUsername() == null) {
+            throw ApiException.badRequest("This student does not have an account.");
+        }
+
+        Map<String, Object> result = new LinkedHashMap<>(otpService.verifyOtp(email, code, "password_reset"));
+        result.put("resetToken", resetTokens.issue(user.getStuId(), email));
+        return result;
+    }
+
+    /** Password recovery — set a new password. Refused without the token from {@link #verifyRecoveryCode}. */
+    public Map<String, Object> resetPassword(String stuId, String newPassword, String resetToken) {
         if (stuId == null) {
             throw ApiException.badRequest("Student ID is required.");
         }
         if (newPassword == null || newPassword.length() < 8) {
             throw ApiException.badRequest("New password must be at least 8 characters.");
         }
+        // Before looking the student up, so a caller without a token learns nothing about the ID.
+        resetTokens.require(resetToken, stuId);
 
         User user = userRepo.findByStuId(stuId)
                 .orElseThrow(() -> ApiException.notFound("Student not found."));
@@ -233,7 +300,9 @@ public class AuthService {
             throw ApiException.badRequest("This student does not have an account.");
         }
 
-        user.setPasswordHash(passwordEncoder.encode(newPassword));
+        String passwordHash = passwordEncoder.encode(newPassword);
+        resetTokens.consume(resetToken, stuId, user.getEmail());
+        user.setPasswordHash(passwordHash);
         userRepo.save(user);
 
         return Map.of("success", true, "message", "Password has been reset successfully.");
@@ -263,6 +332,10 @@ public class AuthService {
         result.put("found", true);
         result.put("maskedEmail", masked);
         return result;
+    }
+
+    private static String normalizeEmail(String email) {
+        return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
     /** Verify password — BCrypt only (plain-text migration removed) */

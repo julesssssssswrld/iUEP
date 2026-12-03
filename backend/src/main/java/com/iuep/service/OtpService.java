@@ -6,6 +6,7 @@ import com.iuep.repository.OtpCodeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,6 +14,8 @@ import org.springframework.transaction.annotation.Transactional;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Service
 public class OtpService {
@@ -21,6 +24,14 @@ public class OtpService {
     private final OtpCodeRepository otpRepo;
     private final EmailDispatchService emailDispatch;
     private final SecureRandom random = new SecureRandom();
+
+    private static final Set<String> PURPOSES = Set.of("signup", "password_reset", "password_change");
+    private static final int MAX_GUESSES_PER_CODE = 5;
+    private static final int MAX_CODES_PER_WINDOW = 5;
+    private static final int CODE_WINDOW_MINUTES = 15;
+
+    /** Guesses made at each code, by code row id. */
+    private final ConcurrentHashMap<Long, Integer> guesses = new ConcurrentHashMap<>();
 
     @Value("${app.otp.expiration-minutes}")
     private int expirationMinutes;
@@ -31,19 +42,20 @@ public class OtpService {
         this.emailDispatch = emailDispatch;
     }
 
-    /** Generates a 6-digit OTP and sends it via email */
-    @Transactional
-    public Map<String, Object> sendOtp(String email, String purpose) {
+    /** Generates a 6-digit OTP and sends it via email. Synchronized so the per-email limit holds. */
+    public synchronized Map<String, Object> sendOtp(String email, String purpose) {
         if (email == null || email.isBlank()) {
             throw ApiException.badRequest("Email is required.");
         }
         if (purpose == null) purpose = "signup";
+        requireKnown(purpose);
 
-        // Anti-spam: reject if too many active (unverified, unexpired) OTPs exist
-        long activeCount = otpRepo.countByEmailAndPurposeAndVerifiedFalseAndExpiresAtAfter(
-                email, purpose, LocalDateTime.now());
-        if (activeCount >= 5) {
-            throw ApiException.badRequest("Too many verification attempts. Please wait before requesting a new code.");
+        // Every code allows a few guesses, so the number of codes has to be limited too.
+        long recent = otpRepo.countByEmailAndPurposeAndCreatedAtAfter(
+                email, purpose, LocalDateTime.now().minusMinutes(CODE_WINDOW_MINUTES));
+        if (recent >= MAX_CODES_PER_WINDOW) {
+            throw new ApiException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many codes requested for this email. Please wait 15 minutes and try again.");
         }
 
         String code = String.format("%06d", random.nextInt(1_000_000));
@@ -69,22 +81,33 @@ public class OtpService {
         return Map.of("success", true, "message", "Verification code sent.");
     }
 
-    /** Verifies an OTP code */
-    @Transactional
+    /** Verifies an OTP code. A code stops working after a few wrong guesses. */
+    @Transactional(noRollbackFor = ApiException.class)
     public Map<String, Object> verifyOtp(String email, String code, String purpose) {
         if (email == null || code == null) {
             throw ApiException.badRequest("Email and code are required.");
         }
         if (purpose == null) purpose = "signup";
+        requireKnown(purpose);
 
-        var otpOpt = otpRepo.findFirstByEmailAndPurposeAndVerifiedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
-                email, purpose, LocalDateTime.now());
+        OtpCode otp = otpRepo.findFirstByEmailAndPurposeAndVerifiedFalseAndExpiresAtAfterOrderByCreatedAtDesc(
+                        email, purpose, LocalDateTime.now())
+                .orElseThrow(OtpService::invalidCode);
 
-        if (otpOpt.isEmpty() || !otpOpt.get().getCode().equals(code)) {
-            throw ApiException.badRequest("Invalid or expired verification code.");
+        // Counted before comparing, so parallel requests cannot squeeze in extra guesses.
+        int guess = guesses.merge(otp.getId(), 1, Integer::sum);
+        if (guess > MAX_GUESSES_PER_CODE) {
+            throw invalidCode();
+        }
+        if (!otp.getCode().equals(code)) {
+            if (guess < MAX_GUESSES_PER_CODE) {
+                throw invalidCode();
+            }
+            otp.setVerified(true); // used up
+            otpRepo.save(otp);
+            throw ApiException.badRequest("Too many wrong codes. Please request a new one.");
         }
 
-        OtpCode otp = otpOpt.get();
         otp.setVerified(true);
         otpRepo.save(otp);
 
@@ -96,6 +119,17 @@ public class OtpService {
     @Transactional
     public void purgeExpiredOtps() {
         otpRepo.deleteByExpiresAtBefore(LocalDateTime.now());
+        guesses.keySet().removeIf(id -> !otpRepo.existsById(id));
         log.info("[OTP] Purged expired OTP entries");
+    }
+
+    private static void requireKnown(String purpose) {
+        if (!PURPOSES.contains(purpose)) {
+            throw ApiException.badRequest("Unknown verification purpose.");
+        }
+    }
+
+    private static ApiException invalidCode() {
+        return ApiException.badRequest("Invalid or expired verification code.");
     }
 }

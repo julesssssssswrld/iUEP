@@ -37,7 +37,7 @@ public class User {
     private String birthday;
     private String email;
 
-    @Column(name = "profile_pic", columnDefinition = "TEXT")
+    @Column(name = "profile_pic", columnDefinition = "LONGTEXT")
     private String profilePic;
 
     @Column(name = "created_at")

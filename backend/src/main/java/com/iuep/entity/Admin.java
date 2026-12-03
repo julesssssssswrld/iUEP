@@ -20,7 +20,6 @@ public class Admin {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
-    @Column(columnDefinition = "TEXT DEFAULT 'id_production'")
     private String role = "id_production";
 
     @Column(name = "created_at")

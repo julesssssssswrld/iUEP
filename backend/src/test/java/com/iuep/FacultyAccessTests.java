@@ -34,7 +34,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /**
  * Faculty CRUD, role separation and per-student ownership checks.
- * Runs against a throwaway SQLite file and upload folder so the real iuep.db is untouched.
+ * Runs against the temporary *_test database and a throwaway upload folder so real data is untouched.
+ * Needs the database server running and set up (powershell -File scripts/db.ps1 setup).
  */
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -45,10 +46,7 @@ class FacultyAccessTests {
 
     @DynamicPropertySource
     static void isolatedStorage(DynamicPropertyRegistry registry) {
-        registry.add("spring.datasource.url",
-                () -> "jdbc:sqlite:" + TEMP_DIR.resolve("test.db").toString().replace('\\', '/'));
         registry.add("app.upload-dir", () -> UPLOAD_DIR.toString());
-        registry.add("app.apify.token", () -> "");
     }
 
     private static Path createTempDir() {

@@ -5,7 +5,7 @@ iUEP Connect is an integrated student portal designed to streamline university s
 ## Tech Stack
 
 - **Backend:** Java Spring Boot (Spring Web, Spring Data JPA, Spring Security, WebSocket)
-- **Database:** SQLite
+- **Database:** MariaDB / MySQL
 - **Frontend:** Vanilla HTML, CSS, JavaScript
 - **Integrations:** 
   - **Apify:** Facebook Posts Scraper for university news feeds
@@ -22,7 +22,8 @@ iUEP Connect is an integrated student portal designed to streamline university s
 
 ### Prerequisites
 - Java 21 or higher
-- Maven
+- MariaDB 10.4+ or MySQL 8.0+ (on Windows, [XAMPP](https://www.apachefriends.org) is enough)
+- Maven (the included wrapper downloads it)
 
 ### Running the Application
 
@@ -32,7 +33,35 @@ iUEP Connect is an integrated student portal designed to streamline university s
 
 > **Hosting note:** some hosts block outbound SMTP (Render's free tier does, which is why this project previously moved to an HTTP email API). If you deploy there, use a paid instance or switch back to an HTTP provider.
 
-**Manual start:**
+### Database
+
+Start the database server yourself first (XAMPP: open the Control Panel and start **MySQL**).
+
+**No manual setup is needed on a local server:** if the database or its user is missing, `start.bat` creates the `iuep` database and the `iuep` user, which has no password and can only connect from the same computer. It never changes an existing password and never creates anything on a remote server. It **refuses to start iUEP** if the server is not running, the database cannot be created or opened, or the server version is unsupported.
+
+To create the database by hand, or to reset the `iuep` user's password to `DB_PASSWORD`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\db.ps1 setup
+```
+
+ID photos, CORs and profile pictures are saved as files in the `uploads` folder (the database holds only their links), so back up that folder together with the database.
+
+The backend then creates any missing tables, seeds missing data and verifies it. If any step fails, the application exits and `start.bat` reports it. `/api/health` answers OK only after all of this has succeeded.
+
+Optional `.env` settings (defaults in brackets): `DB_HOST` [`127.0.0.1`], `DB_PORT` [`3306`], `DB_NAME` [`iuep`], `DB_USER` [`iuep`], `DB_PASSWORD` [none; set one for any shared or hosted server], `DB_ADMIN_USER` [`root`] and `DB_ADMIN_PASSWORD` [empty] used only to create the database, `DB_BIN` (folder with `mysql.exe` if not found automatically), `DB_URL` (full JDBC URL, e.g. for a hosted server).
+
+Hibernate adds new tables and columns on startup but never renames, removes or retypes existing ones. After such a change, drop the database; the next start recreates it with only the seeded data.
+
+**Tests:** with the database server running and set up, `cd backend` and `.\mvnw.cmd test`. They create an `iuep_test` database and drop it when the run ends.
+
+#### XAMPP table damage
+
+On Windows, XAMPP's MariaDB can write its own log messages into its system tables when it is started without a visible console (the Control Panel appears to do this). Later it reports `Table '...db' is marked as crashed`, or MySQL stops right after starting. To prevent it, stop MySQL, add the line `console` under `[mysqld]` in `C:\xampp\mysql\bin\my.ini`, and start it again. Server messages then no longer go to `mysql_error.log`.
+
+If a table is already damaged: back up `C:\xampp\mysql\data`, then with MySQL stopped run `aria_chk -r` on the named table's `.MAI` file in `data\mysql`. If that fails for the `db` table, copy `db.frm`, `db.MAD` and `db.MAI` from `C:\xampp\mysql\backup\mysql`; this resets per-database permissions to XAMPP's defaults, so run the setup command again (and re-grant any other users you had).
+
+**Manual start:** (note that `.env` is only loaded by `start.bat`)
 
 1. Clone the repository and navigate to the `backend` directory:
    ```bash
@@ -49,7 +78,7 @@ iUEP Connect is an integrated student portal designed to streamline university s
 
 ### Deployment
 
-This application is configured for deployment on **Render** using Docker. The `render.yaml` file defines the Web Service configuration.
+This application is configured for deployment on **Render** using Docker. The `render.yaml` file defines the Web Service configuration. Render does not offer managed MySQL/MariaDB, so provide an external database through `DB_URL`, `DB_USER` and `DB_PASSWORD`; the service will not start without one. The `uploads` folder (ID photos, CORs, profile pictures) is also lost on every redeploy unless you attach persistent storage.
 
 ## Demo Credentials & Seeding
 
@@ -66,6 +95,10 @@ The following students are pre-loaded in the database. You can use their Student
 > 2. The system will verify the ID exists, then ask for the student's **birthday** as identity confirmation.
 > 3. After passing verification, enter an **email address** to receive an OTP.
 > 4. Complete the OTP verification and set a new username and password.
+
+The server enforces this order: a correct birthday starts a 30-minute signup, and an account is only created after the code mailed to that same email address has been confirmed. Five wrong birthdays lock a student ID's signup for 24 hours, a code stops working after five wrong guesses, and one email address can be sent five codes per 15 minutes. Signups in progress and the birthday counts are kept in memory, so restarting the server clears them.
+
+**Forgot Password** is enforced the same way: entering the code mailed to the account gives the browser a single-use token, valid for 10 minutes, and the server only sets a new password for that student when the token comes with the request.
 
 | Student ID | Full Name | Birthday |
 | :--- | :--- | :--- |

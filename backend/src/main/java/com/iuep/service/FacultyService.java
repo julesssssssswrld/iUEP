@@ -106,8 +106,8 @@ public class FacultyService {
     }
 
     /**
-     * Hard-deletes a student with their grades and ID applications. Uploaded ID photo/COR
-     * files are removed only after the transaction commits, so a rollback never leaves
+     * Hard-deletes a student with their grades and ID applications. Uploaded files (ID photo,
+     * COR, profile picture) are removed only after the transaction commits, so a rollback never leaves
      * DB rows pointing at missing files.
      */
     @Transactional
@@ -116,6 +116,7 @@ public class FacultyService {
 
         List<IdApplication> apps = appRepo.findByStudentId(stuId);
         List<String> uploadPaths = new ArrayList<>();
+        if (u.getProfilePic() != null) uploadPaths.add(u.getProfilePic());
         for (IdApplication app : apps) {
             if (app.getPhotoPath() != null) uploadPaths.add(app.getPhotoPath());
             if (app.getCorPath() != null) uploadPaths.add(app.getCorPath());

@@ -12,6 +12,9 @@
 
 let settingsDOM = {};
 
+/** Unsaved picture change: undefined = none, null = remove, string = new image as a data URL. */
+let _pendingProfilePic;
+
 function cacheSettingsDom() {
     settingsDOM = {
         profileImg: document.querySelector('#profile-image-container img'),
@@ -89,8 +92,10 @@ async function loadSettings() {
                 currentUser.profile_pic = freshUser.profile_pic || null;
                 setSessionUser(currentUser);
 
-                // Profile image from DB
-                settingsDOM.profileImg.src = freshUser.profile_pic || PLACEHOLDER_IMG;
+                // Profile image from DB (unless the user has already picked another)
+                if (_pendingProfilePic === undefined) {
+                    settingsDOM.profileImg.src = freshUser.profile_pic || PLACEHOLDER_IMG;
+                }
             }
         } catch (err) {
             console.warn('[Settings] Could not fetch fresh user data:', err.message);
@@ -169,6 +174,7 @@ function handleProfileFileChange() {
         // Convert to JPEG at 80% quality (small enough for localStorage)
         const compressed = canvas.toDataURL('image/jpeg', 0.8);
         settingsDOM.profileImg.src = compressed;
+        _pendingProfilePic = compressed;
 
         URL.revokeObjectURL(url);
     };
@@ -184,6 +190,7 @@ function handleProfileFileChange() {
 function handleProfileRemove() {
     settingsDOM.profileImg.src = PLACEHOLDER_IMG;
     settingsDOM.fileInput.value = '';
+    _pendingProfilePic = null;
 }
 
 /* ──────────────────────────────────────────────
@@ -230,19 +237,19 @@ async function saveSettings() {
             });
         }
 
-        // Update profile pic in DB
-        const currentPic = settingsDOM.profileImg.src;
-        const isPlaceholder = !currentPic || currentPic.includes('R0lGODlhAQABAIAAAAAAAP');
-        const picToSave = isPlaceholder ? null : currentPic;
-
-        await apiFetch(`/users/${currentUser.stu_id}/profile-pic`, {
-            method: 'PATCH',
-            body: JSON.stringify({ profilePic: picToSave }),
-        });
+        // Upload or remove the profile picture, only if it was changed.
+        // The server stores the file and answers with its link.
+        if (_pendingProfilePic !== undefined) {
+            const saved = await apiFetch(`/users/${currentUser.stu_id}/profile-pic`, {
+                method: 'PATCH',
+                body: JSON.stringify({ profilePic: _pendingProfilePic }),
+            });
+            currentUser.profile_pic = saved.profile_pic || null;
+            _pendingProfilePic = undefined;
+        }
 
         // Update session
         currentUser.username = newUsername;
-        currentUser.profile_pic = picToSave;
         setSessionUser(currentUser);
 
         // Show toast
