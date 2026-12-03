@@ -27,7 +27,7 @@ iUEP Connect is an integrated student portal designed to streamline university s
 
 ### Running the Application
 
-**Windows quick start:** double-click `start.bat` to launch the backend and open the site, and `stop.bat` to shut it down. Optional secrets (`APIFY_TOKEN`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `JWT_SECRET`, `PORT`) can go in a `.env` file in the project root as `KEY=VALUE` lines.
+**Windows quick start:** double-click `start.bat` to launch the backend and open the site, and `stop.bat` to shut it down. For your own API keys, copy `.env.example` to `.env` in the project root and fill it in (`APIFY_TOKEN`, `SMTP_USERNAME`, `SMTP_PASSWORD`; everything is optional).
 
 **Email (SMTP):** OTP emails are sent over SMTP. Defaults point at Gmail (`smtp.gmail.com:587`, STARTTLS), so set `SMTP_USERNAME` to your Gmail address and `SMTP_PASSWORD` to a Gmail [App Password](https://myaccount.google.com/apppasswords). Other settings: `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, and for implicit SSL on port 465 `SMTP_SSL=true` + `SMTP_STARTTLS=false`. If `SMTP_USERNAME` is unset, no email is sent and the OTP is only written to the server log (handy for local dev).
 
