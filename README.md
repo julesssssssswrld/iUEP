@@ -1,115 +1,121 @@
-# iUEP Connect (Integrated University E-Portal)
+# iUEP Connect
 
-iUEP Connect is an integrated student portal designed to streamline university services. It offers students a seamless way to request and preview their digital IDs, track their academic grades, and stay updated with the latest university announcements.
+A university portal for students, the ID office and faculty. Spring Boot backend, MariaDB, and a plain HTML/CSS/JavaScript frontend served by the same app.
 
-## Tech Stack
+| Who | What they can do | Sign in at |
+| :--- | :--- | :--- |
+| Student | Read posts from university Facebook pages, view grades, apply for an ID, track it, report it lost | `/login.html` |
+| ID office | Review ID applications, move them through production, export the claimed history, manage admin accounts | `/admin.html` |
+| Faculty | Add, edit and delete students and grades, import students from `.xlsx`, `.xls` or `.csv` | `/faculty.html` |
 
-- **Backend:** Java Spring Boot (Spring Web, Spring Data JPA, Spring Security, WebSocket)
-- **Database:** MariaDB / MySQL
-- **Frontend:** Vanilla HTML, CSS, JavaScript
-- **Integrations:** 
-  - **Apify:** Facebook Posts Scraper for university news feeds
-  - **SMTP (Spring Mail):** OTP and email verification (Gmail by default, configurable)
+## Running it
 
-## Key Features
+You need Java 21 or newer and MariaDB 10.4+ or MySQL 8.0+. On Windows, [XAMPP](https://www.apachefriends.org) covers the database.
 
-- **Student Dashboard:** View real-time updates and news scraped directly from relevant university Facebook pages.
-- **Grades Portal:** Securely view and track academic progress across different semesters.
-- **ID Generation:** Digital ID card preview and production request system using dynamic SVGs.
-- **Admin Panel:** Administrative access to review ID production requests and audit history.
+1. Start the database server (XAMPP Control Panel, then **MySQL**).
+2. Double-click `start.bat`. The first run downloads Maven and the dependencies.
+3. The site opens at <http://localhost:3000>. Run `stop.bat` to shut it down.
 
-## Getting Started
+The session cookie is marked `Secure`, so signing in works on `localhost` or over HTTPS, not from another device using this computer's IP address over plain HTTP.
 
-### Prerequisites
-- Java 21 or higher
-- MariaDB 10.4+ or MySQL 8.0+ (on Windows, [XAMPP](https://www.apachefriends.org) is enough)
-- Maven (the included wrapper downloads it)
+## Demo accounts
 
-### Running the Application
+| Account | Username | Password |
+| :--- | :--- | :--- |
+| ID office | `admin` | `admin123` |
+| Faculty | `faculty` | `faculty123` |
 
-**Windows quick start:** double-click `start.bat` to launch the backend and open the site, and `stop.bat` to shut it down. For your own API keys, copy `.env.example` to `.env` in the project root and fill it in (`APIFY_TOKEN`, `SMTP_USERNAME`, `SMTP_PASSWORD`; everything is optional).
+These are seeded into an empty database. If someone has since changed a password, the new one applies.
 
-**Email (SMTP):** OTP emails are sent over SMTP. Defaults point at Gmail (`smtp.gmail.com:587`, STARTTLS), so set `SMTP_USERNAME` to your Gmail address and `SMTP_PASSWORD` to a Gmail [App Password](https://myaccount.google.com/apppasswords). Other settings: `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM`, and for implicit SSL on port 465 `SMTP_SSL=true` + `SMTP_STARTTLS=false`. If `SMTP_USERNAME` is unset, no email is sent and the OTP is only written to the server log (handy for local dev).
+All three portals share one session cookie, so signing in as staff signs the student out. To show a student and a staff member side by side, open one of them in a private window.
 
-> **Hosting note:** some hosts block outbound SMTP (Render's free tier does, which is why this project previously moved to an HTTP email API). If you deploy there, use a paid instance or switch back to an HTTP provider.
+### Students
 
-### Database
+Four BSIT 3-E students (the developers) are seeded without accounts. Their subjects follow the BSIT curriculum and their grades are randomly generated.
 
-Start the database server yourself first (XAMPP: open the Control Panel and start **MySQL**).
-
-**No manual setup is needed on a local server:** if the database or its user is missing, `start.bat` creates the `iuep` database and the `iuep` user, which has no password and can only connect from the same computer. It never changes an existing password and never creates anything on a remote server. It **refuses to start iUEP** if the server is not running, the database cannot be created or opened, or the server version is unsupported.
-
-To create the database by hand, or to reset the `iuep` user's password to `DB_PASSWORD`:
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\db.ps1 setup
-```
-
-ID photos, CORs and profile pictures are saved as files in the `uploads` folder (the database holds only their links), so back up that folder together with the database.
-
-The backend then creates any missing tables, seeds missing data and verifies it. If any step fails, the application exits and `start.bat` reports it. `/api/health` answers OK only after all of this has succeeded.
-
-Optional `.env` settings (defaults in brackets): `DB_HOST` [`127.0.0.1`], `DB_PORT` [`3306`], `DB_NAME` [`iuep`], `DB_USER` [`iuep`], `DB_PASSWORD` [none; set one for any shared or hosted server], `DB_ADMIN_USER` [`root`] and `DB_ADMIN_PASSWORD` [empty] used only to create the database, `DB_BIN` (folder with `mysql.exe` if not found automatically), `DB_URL` (full JDBC URL, e.g. for a hosted server).
-
-Hibernate adds new tables and columns on startup but never renames, removes or retypes existing ones. After such a change, drop the database; the next start recreates it with only the seeded data.
-
-**Tests:** with the database server running and set up, `cd backend` and `.\mvnw.cmd test`. They create an `iuep_test` database and drop it when the run ends.
-
-#### XAMPP table damage
-
-On Windows, XAMPP's MariaDB can write its own log messages into its system tables when it is started without a visible console (the Control Panel appears to do this). Later it reports `Table '...db' is marked as crashed`, or MySQL stops right after starting. To prevent it, stop MySQL, add the line `console` under `[mysqld]` in `C:\xampp\mysql\bin\my.ini`, and start it again. Server messages then no longer go to `mysql_error.log`.
-
-If a table is already damaged: back up `C:\xampp\mysql\data`, then with MySQL stopped run `aria_chk -r` on the named table's `.MAI` file in `data\mysql`. If that fails for the `db` table, copy `db.frm`, `db.MAD` and `db.MAI` from `C:\xampp\mysql\backup\mysql`; this resets per-database permissions to XAMPP's defaults, so run the setup command again (and re-grant any other users you had).
-
-**Manual start:** (note that `.env` is only loaded by `start.bat`)
-
-1. Clone the repository and navigate to the `backend` directory:
-   ```bash
-   cd backend
-   ```
-
-2. Run the application using the Maven wrapper:
-   ```bash
-   ./mvnw spring-boot:run
-   ```
-   *(For Windows: `.\mvnw.cmd spring-boot:run`)*
-
-3. The application will start on `http://localhost:3000`.
-
-### Deployment
-
-This application is configured for deployment on **Render** using Docker. The `render.yaml` file defines the Web Service configuration. Render does not offer managed MySQL/MariaDB, so provide an external database through `DB_URL`, `DB_USER` and `DB_PASSWORD`; the service will not start without one. The `uploads` folder (ID photos, CORs, profile pictures) is also lost on every redeploy unless you attach persistent storage.
-
-## Demo Credentials & Seeding
-
-> **Note on Data Seeding & Scraping:** 
-> There are only **4 sample students** (all BSIT 3-E) seeded in the database, which represent the developers of this project. Their subjects follow the real BSIT curriculum and their grades are randomly generated. You can use their credentials as examples for creating an account. Generating accounts using real student IDs isn't possible yet because we do not currently have an implemented ETL pipeline to the university's central system.
-> 
-> **Apify Scraping Service:** The Facebook posts scraper is currently **enabled** (`SCRAPER_ENABLED = true` in [`backend/src/main/java/com/iuep/service/ScraperService.java`](backend/src/main/java/com/iuep/service/ScraperService.java)). It also needs an `APIFY_TOKEN` (put it in a git-ignored `.env` file next to `start.bat`). The first scrape of each page seeds the latest 5 posts; after that it only fetches posts newer than the newest one stored (checked daily, failures retried after 15 minutes). Set the flag back to `false` to save Apify credits.
-
-### Seeded Student Accounts
-The following students are pre-loaded in the database. You can use their Student ID and birthday to simulate a full signup flow on the live site. You can use any email address that you have access to receive OTP codes.
-
-> **How to simulate a signup:**
-> 1. Go to the **Sign Up** page and enter a student's **Student ID** from the table below.
-> 2. The system will verify the ID exists, then ask for the student's **birthday** as identity confirmation.
-> 3. After passing verification, enter an **email address** to receive an OTP.
-> 4. Complete the OTP verification and set a new username and password.
-
-The server enforces this order: a correct birthday starts a 30-minute signup, and an account is only created after the code mailed to that same email address has been confirmed. Five wrong birthdays lock a student ID's signup for 24 hours, a code stops working after five wrong guesses, and one email address can be sent five codes per 15 minutes. Signups in progress and the birthday counts are kept in memory, so restarting the server clears them.
-
-**Forgot Password** is enforced the same way: entering the code mailed to the account gives the browser a single-use token, valid for 10 minutes, and the server only sets a new password for that student when the token comes with the request.
-
-| Student ID | Full Name | Birthday |
+| Student ID | Name | Birthday |
 | :--- | :--- | :--- |
 | `240475` | Jules Ian Cajandab Tomacas | June 8, 2006 |
 | `235828` | Kent Jeanne Saradogan De Leon | November 21, 2000 |
 | `244556` | Keniel Drew Dimaculangan De Asis | December 20, 2005 |
 | `244530` | Jovan Pabia Atencio | February 5, 2006 |
 
-### Admin Access
-For administrative access, sample credentials have been pre-configured:
-- **Username:** `admin`
-- **Password:** `admin123`
+To sign up, enter a student ID and birthday on the Sign Up page, verify an email address you can read, then choose a username and password. Each student ID can register once. For another fresh one, add a student from the faculty portal. There is no link to the university's records, so any other ID is rejected.
 
-*These credentials can be configured later in the dashboard and are provided solely for demo purposes.*
+Signup limits:
+
+- A correct birthday gives 30 minutes to finish.
+- Five wrong birthdays lock that student ID for 24 hours.
+- A code stops working after five wrong guesses, and an email address can be sent five codes per 15 minutes.
+- Restarting the server clears signups in progress and the birthday lockouts.
+
+## Configuration
+
+Everything is optional. Copy `.env.example` to `.env` next to `start.bat` and fill in what you need. `.env` is git-ignored.
+
+| Setting | Purpose |
+| :--- | :--- |
+| `APIFY_TOKEN` | Fetches Facebook posts through Apify |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | Sends verification codes. For Gmail, use an [App Password](https://myaccount.google.com/apppasswords) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Another mail server (default `smtp.gmail.com`, port 587). For SSL on 465, also set `SMTP_SSL=true` and `SMTP_STARTTLS=false` |
+| `PORT` | Default `3000` |
+| `JWT_SECRET` | Signs login sessions. The built-in default is public, so set your own outside a local demo |
+
+Without working SMTP settings no email arrives, and the verification code is printed in the **iUEP Backend** window instead.
+
+### Facebook posts
+
+The scraper runs about a minute after startup and checks each page at most once a day. The first run takes the latest 5 posts per page, later runs only newer ones, and a failed page is retried after at least 15 minutes. **Apify bills for these runs.** To stop them, leave `APIFY_TOKEN` empty or set `SCRAPER_ENABLED = false` in [`ScraperService.java`](backend/src/main/java/com/iuep/service/ScraperService.java). Posts already stored stay visible.
+
+## Database
+
+On a local server, `start.bat` creates the `iuep` database and a passwordless `iuep` user (local connections only) if they are missing. The app then creates the tables, seeds missing data and checks the result. If the database can't be reached or any of that fails, iUEP does not start.
+
+To create them by hand, or to reset the `iuep` user's password to `DB_PASSWORD`:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\db.ps1 setup
+```
+
+| Setting | Default |
+| :--- | :--- |
+| `DB_HOST`, `DB_PORT` | `127.0.0.1`, `3306` |
+| `DB_NAME`, `DB_USER` | `iuep`, `iuep` |
+| `DB_PASSWORD` | none (set one on any shared or hosted server) |
+| `DB_ADMIN_USER`, `DB_ADMIN_PASSWORD` | `root`, empty (used only to create the database) |
+| `DB_BIN` | folder containing `mysql.exe`, if it isn't found automatically |
+| `DB_URL` | full JDBC URL, replacing host, port and name |
+
+ID photos, CORs and profile pictures are files in `uploads/`; the database stores only their paths. Back up the two together.
+
+Hibernate adds new tables and columns but never renames, removes or retypes existing ones. After a change like that, drop the database and let the next start rebuild it. This deletes everything that isn't seed data.
+
+### XAMPP table damage
+
+XAMPP's MariaDB can write log messages into its own system tables when it runs without a visible console. The symptoms are `Table '...' is marked as crashed`, or MySQL stopping right after it starts.
+
+To prevent it, stop MySQL, add `console` on its own line under `[mysqld]` in `C:\xampp\mysql\bin\my.ini`, and start it again. Server messages then stop going to `mysql_error.log`.
+
+To repair it, stop MySQL and back up `C:\xampp\mysql\data` first. Then run `aria_chk -r` on the damaged table's `.MAI` file in `data\mysql`. If that fails for the `db` table, copy `db.frm`, `db.MAD` and `db.MAI` from `C:\xampp\mysql\backup\mysql`. That resets per-database permissions, so run the setup command above again and re-grant any other users.
+
+## Development
+
+`start.bat` is what loads `.env`. When running Maven yourself, set any variables you need in the shell first.
+
+```powershell
+cd backend
+.\mvnw.cmd spring-boot:run
+```
+
+Tests need the database server running. They create an `iuep_test` database and drop it afterwards:
+
+```powershell
+cd backend
+.\mvnw.cmd test
+```
+
+| Path | Contents |
+| :--- | :--- |
+| `backend/src/main/java/com/iuep` | API, security, scraper, seed data |
+| `backend/src/main/resources/static` | Pages, styles and scripts |
+| `scripts` | Database setup and the backend launcher |

@@ -48,14 +48,16 @@ public class IdApplicationService {
         return appMapper.toMap(app.get());
     }
 
+    /**
+     * The newest finished ID. It stays available after the physical card is reported lost or
+     * damaged, so the student can still identify themselves while the replacement is made.
+     */
     public Map<String, Object> getDigitalId(String stuId) {
-        List<IdApplication> apps = appRepo.findByStudentId(stuId);
-        for (IdApplication app : apps) {
-            if (List.of("completed", "claimed").contains(app.getStatus())) {
-                return appMapper.toMap(app);
-            }
-        }
-        return null;
+        return appRepo.findByStudentIdOrderByIdDesc(stuId).stream()
+                .filter(app -> List.of("completed", "claimed").contains(app.getStatus()))
+                .findFirst()
+                .map(appMapper::toMap)
+                .orElse(null);
     }
 
     @Transactional
@@ -139,14 +141,10 @@ public class IdApplicationService {
         // Find the original claimed application to carry forward its data
         IdApplication claimedApp = latestApp;
         if (!"claimed".equals(latestApp.getStatus())) {
-            // Walk back to find the original claimed entry
-            List<IdApplication> allApps = appRepo.findByStudentId(stuId);
-            for (int i = allApps.size() - 1; i >= 0; i--) {
-                if ("claimed".equals(allApps.get(i).getStatus())) {
-                    claimedApp = allApps.get(i);
-                    break;
-                }
-            }
+            claimedApp = appRepo.findByStudentIdOrderByIdDesc(stuId).stream()
+                    .filter(app -> "claimed".equals(app.getStatus()))
+                    .findFirst()
+                    .orElse(latestApp);
         }
 
         // Create a new ledger entry for the request, carrying forward key data

@@ -14,11 +14,6 @@ target/
 Thumbs.db
 .DS_Store
 
-# ── Database ──
-iuep.db
-iuep.db-shm
-iuep.db-wal
-
 # ── Uploads (runtime images) ──
 uploads/
 

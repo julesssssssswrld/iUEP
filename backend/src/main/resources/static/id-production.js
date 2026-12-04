@@ -411,6 +411,7 @@ function renderRejected(app) {
     DOM.readyNotice.classList.add('hidden');
     DOM.claimedNotice.classList.add('hidden');
     DOM.rejectionBanner.classList.remove('hidden');
+    DOM.rejectionBanner.querySelector('strong').textContent = 'Rejected:';
     DOM.rejectionReason.textContent = app.rejection_reason || 'No reason provided.';
 
     // Reset status bar to show rejection
@@ -486,7 +487,7 @@ function renderLostApproved(app) {
     DOM.claimedNotice.classList.add('hidden');
     DOM.rejectionBanner.classList.remove('hidden');
     DOM.rejectionBanner.querySelector('strong').textContent = 'ID Marked as Lost/Damaged:';
-    DOM.rejectionReason.textContent = 'Your previous ID has been invalidated. You may now apply for a replacement.';
+    DOM.rejectionReason.textContent = 'You may now apply for a replacement. Your digital ID stays available while the new card is made.';
 
     // Reset status bar
     DOM.statusSteps.forEach((step) => step.classList.remove('active', 'completed', 'rejected'));
@@ -544,7 +545,7 @@ function openApplicationForm() {
     DOM.formPopover.showPopover();
     DOM.form.reset();
     DOM.formPreviewImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    DOM.formPhotoPreview.querySelector('p').textContent = 'Click to upload photo';
+    setPhotoCaption('Click to upload photo');
 
     // Populate student info fields from the current session user
     const user = (typeof getSessionUser === 'function') ? getSessionUser() : null;
@@ -697,9 +698,16 @@ function handlePhotoPreview() {
     const reader = new FileReader();
     reader.onload = (e) => {
         DOM.formPreviewImg.src = e.target.result;
-        DOM.formPhotoPreview.querySelector('p').textContent = file.name;
+        setPhotoCaption(file.name);
     };
     reader.readAsDataURL(file);
+}
+
+/** Long file names are cut off with an ellipsis; the tooltip keeps the full text. */
+function setPhotoCaption(text) {
+    const caption = DOM.formPhotoPreview.querySelector('p');
+    caption.textContent = text;
+    caption.title = text;
 }
 
 /* ──────────────────────────────────────────────

@@ -13,7 +13,7 @@ import java.sql.SQLException;
 import java.util.Map;
 
 /**
- * Health check endpoint used by start.bat and Render. It reports OK only once startup
+ * Health check endpoint used by start.bat. It reports OK only once startup
  * (seeding and verification) has finished and the database answers.
  */
 @RestController

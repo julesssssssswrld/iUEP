@@ -13,6 +13,8 @@ public interface IdApplicationRepository extends JpaRepository<IdApplication, Lo
 
     List<IdApplication> findByStudentId(String studentId);
 
+    List<IdApplication> findByStudentIdOrderByIdDesc(String studentId);
+
     List<IdApplication> findByStatusOrderByIdDesc(String status);
 
     @Query("SELECT a FROM IdApplication a ORDER BY a.id DESC")
@@ -37,6 +39,12 @@ public interface IdApplicationRepository extends JpaRepository<IdApplication, Lo
 
     @Query("SELECT COUNT(a) FROM IdApplication a WHERE a.status = 'rejected'")
     long countRejected();
+
+    /** For each approved loss, the claim it was reported against: the newest one made before it. */
+    @Query("SELECT MAX(c.id) FROM IdApplication l, IdApplication c "
+            + "WHERE l.status = 'lost' AND c.status = 'claimed' "
+            + "AND c.studentId = l.studentId AND c.id < l.id GROUP BY l.id")
+    List<Long> findClaimIdsReportedLost();
 
     boolean existsByPhotoPathOrCorPath(String photoPath, String corPath);
 }

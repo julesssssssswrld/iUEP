@@ -727,22 +727,3 @@ function _qrBlock(studentId, cx, top, boxSize) {
               d="${qr.path}" fill="${ID_CARD.BLACK}" shape-rendering="crispEdges" />
     </g>`;
 }
-
-
-/* ──────────────────────────────────────────────
- *  Convenience: render into a DOM element
- * ────────────────────────────────────────────── */
-
-/**
- * Renders the SVG card into a target DOM element.
- *
- * @param {HTMLElement} container - The element to render into.
- * @param {Object} data - Student data (see generateIdCardSVG).
- */
-function renderIdCard(container, data) {
-    if (!container) {
-        console.error('renderIdCard: container is null');
-        return;
-    }
-    container.innerHTML = generateIdCardSVG(data);
-}

@@ -22,8 +22,11 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":%PORT% .*LISTENING"')
     taskkill /PID %%P /T /F >nul 2>&1
 )
 
-rem --- Close the launcher's backend window (Maven parent process) if still open
-taskkill /FI "WINDOWTITLE eq iUEP Backend*" /T /F >nul 2>&1
+rem --- Close the launcher's backend window if it is still open. It is found by its command
+rem     line: with Windows Terminal the window title belongs to the terminal program, and
+rem     ending that would close any other tabs it holds.
+set "IUEP_RUNNER=%~dp0scripts\run-backend.cmd"
+powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -and $_.CommandLine.Contains($env:IUEP_RUNNER) } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }" >nul 2>&1
 
 if defined FOUND (
     echo iUEP stopped.

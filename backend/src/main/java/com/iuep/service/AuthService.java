@@ -338,7 +338,7 @@ public class AuthService {
         return email == null || email.isBlank() ? null : email.trim().toLowerCase(Locale.ROOT);
     }
 
-    /** Verify password — BCrypt only (plain-text migration removed) */
+    /** Checks a password against its BCrypt hash. */
     private boolean verifyPassword(String rawPassword, String storedHash) {
         if (storedHash == null) return false;
         return passwordEncoder.matches(rawPassword, storedHash);

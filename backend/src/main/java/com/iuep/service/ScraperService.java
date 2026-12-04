@@ -20,6 +20,8 @@ import org.springframework.web.client.RestTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
@@ -558,19 +560,23 @@ public class ScraperService {
      * Newest post date already stored for a department as a UTC ISO timestamp, or null if there
      * are no usable posts yet (which means: do the first-run seed scrape).
      */
-    private String latestPostDate(String department) {
-        LocalDateTime newest = null;
+    String latestPostDate(String department) {
+        Instant newest = null;
         for (FbPost p : postRepo.findByDepartmentOrderByPostDateDesc(department)) {
-            String raw = p.getPostDate();
-            if (raw == null) continue;
-            try {
-                LocalDateTime d = LocalDateTime.parse(raw);
-                if (newest == null || d.isAfter(newest)) newest = d;
-            } catch (Exception ignored) {
-                // unparseable date string — ignore this post
-            }
+            Instant date = parsePostDate(p.getPostDate());
+            if (date != null && (newest == null || date.isAfter(newest))) newest = date;
         }
         return newest == null ? null : newest.toString();
+    }
+
+    /** Stored post dates are UTC: Apify's ISO strings end in "Z", and a date without a zone is read the same way. */
+    private static Instant parsePostDate(String raw) {
+        if (raw == null) return null;
+        try {
+            return raw.endsWith("Z") ? Instant.parse(raw) : LocalDateTime.parse(raw).toInstant(ZoneOffset.UTC);
+        } catch (DateTimeParseException e) {
+            return null;
+        }
     }
 
     private void logScrape(String department, int postCount, String status) {
@@ -630,7 +636,7 @@ public class ScraperService {
      * Apify returns "time" as a Unix timestamp in seconds.
      * Converts it to an ISO 8601 date string that the frontend can parse.
      */
-    private String extractPostDate(Map<String, Object> item) {
+    String extractPostDate(Map<String, Object> item) {
         // Try "time" first (Unix seconds), then "timestamp", "date"
         for (String key : new String[]{"time", "timestamp", "date"}) {
             Object val = item.get(key);
@@ -640,20 +646,14 @@ public class ScraperService {
                 if (epochSeconds > 4_000_000_000L) {
                     epochSeconds = epochSeconds / 1000;
                 }
-                return java.time.Instant.ofEpochSecond(epochSeconds)
-                        .atZone(java.time.ZoneOffset.UTC)
-                        .toLocalDateTime()
-                        .toString();
+                return Instant.ofEpochSecond(epochSeconds).toString();
             }
             if (val instanceof String s && !s.isBlank()) {
                 // Try parsing as a number (Unix timestamp as string)
                 try {
                     long epochSeconds = Long.parseLong(s);
                     if (epochSeconds > 4_000_000_000L) epochSeconds = epochSeconds / 1000;
-                    return java.time.Instant.ofEpochSecond(epochSeconds)
-                            .atZone(java.time.ZoneOffset.UTC)
-                            .toLocalDateTime()
-                            .toString();
+                    return Instant.ofEpochSecond(epochSeconds).toString();
                 } catch (NumberFormatException ignored) {
                     // Already an ISO string or similar — use as-is
                     return s;

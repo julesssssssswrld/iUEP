@@ -92,11 +92,12 @@ body {
     overflow: hidden;
 }
 
-/* Animated background orbs */
+/* Animated background orbs. Fixed, so the parts hanging off-screen don't make the page
+ * scrollable and let a focused field shift it. */
 body::before,
 body::after {
     content: '';
-    position: absolute;
+    position: fixed;
     border-radius: 50%;
     filter: blur(80px);
     opacity: 0.15;
@@ -376,6 +377,14 @@ body::after {
     opacity: 0.8;
 }
 
+/* Staff pages stack two separate links */
+.auth-footer-links {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-sm);
+}
+
 .auth-guest {
     text-align: center;
     margin-top: var(--space-lg);
@@ -527,6 +536,32 @@ body::after {
 /* ----------------------------------------------
  *  13. Responsive
  * ---------------------------------------------- */
+
+/* Short screens such as 1366x768 laptops: tighten the header so the form gets the height */
+@media (max-height: 850px) {
+    body {
+        padding: var(--space-md);
+    }
+
+    .auth-card {
+        max-height: 100%;
+        padding-top: var(--space-lg);
+        padding-bottom: var(--space-lg);
+    }
+
+    .auth-branding {
+        margin-bottom: var(--space-md);
+    }
+
+    .auth-logo {
+        height: 3.5rem;
+        margin-bottom: var(--space-sm);
+    }
+
+    .auth-steps {
+        margin-bottom: var(--space-md);
+    }
+}
 
 @media (max-width: 480px) {
     body {

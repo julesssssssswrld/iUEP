@@ -41,7 +41,16 @@ public class AdminService {
         } else {
             apps = appRepo.findByStatusOrderByIdDesc(status);
         }
-        return apps.stream().map(appMapper::toMap).toList();
+        // A claim whose card was reported lost is represented by its "lost" entry instead
+        Set<Long> reportedLost = claimsReportedLost();
+        return apps.stream()
+                .filter(app -> !reportedLost.contains(app.getId()))
+                .map(appMapper::toMap)
+                .toList();
+    }
+
+    private Set<Long> claimsReportedLost() {
+        return new HashSet<>(appRepo.findClaimIdsReportedLost());
     }
 
     public Map<String, Object> getApplication(Long id) {
@@ -72,19 +81,25 @@ public class AdminService {
     }
 
     public Map<String, Object> getStats() {
+        int reportedLost = claimsReportedLost().size();
         Map<String, Object> stats = new LinkedHashMap<>();
-        stats.put("total", appRepo.countTotal());
+        stats.put("total", appRepo.countTotal() - reportedLost);
         stats.put("pending", appRepo.countPending());
         stats.put("processing", appRepo.countProcessing());
         stats.put("completed", appRepo.countCompleted());
-        stats.put("claimed", appRepo.countClaimed());
+        stats.put("claimed", appRepo.countClaimed() - reportedLost);
         stats.put("rejected", appRepo.countRejected());
         return stats;
     }
 
+    /** Every claim ever made, including those whose card was later reported lost. */
     public List<Map<String, Object>> claimedHistory() {
-        return appRepo.findByStatusOrderByIdDesc("claimed")
-                .stream().map(appMapper::toMap).toList();
+        Set<Long> reportedLost = claimsReportedLost();
+        return appRepo.findByStatusOrderByIdDesc("claimed").stream().map(app -> {
+            Map<String, Object> m = appMapper.toMap(app);
+            m.put("reported_lost", reportedLost.contains(app.getId()));
+            return m;
+        }).toList();
     }
 
     // ── Admin Credential Management ──

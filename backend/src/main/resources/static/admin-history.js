@@ -110,7 +110,7 @@ function renderTable() {
             <td>${esc(r.section)}</td>
             <td>${esc(r.library_id || '—')}</td>
             <td>${fmtDate(r.submitted_at)}</td>
-            <td>${fmtDate(r.updated_at)}</td>
+            <td>${fmtDate(r.updated_at)}${r.reported_lost ? ' <span class="badge badge-muted">Lost/Damaged</span>' : ''}</td>
         </tr>
     `).join('');
 }
@@ -120,16 +120,14 @@ function esc(str) {
     return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+// Application timestamps carry no zone: they are already in the server's local time.
 function fmtDate(dateStr) {
     if (!dateStr) return '—';
-    const d = new Date(dateStr + (dateStr.includes('Z') ? '' : 'Z'));
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 function toISODate(dateStr) {
-    if (!dateStr) return '';
-    const d = new Date(dateStr + (dateStr.includes('Z') ? '' : 'Z'));
-    return d.toISOString().slice(0, 10);
+    return dateStr ? dateStr.slice(0, 10) : '';
 }
 
 /* ──────────────────────────────────────────────
@@ -241,6 +239,7 @@ function exportToExcel(records) {
         'Library ID': r.library_id || '',
         'Submitted': fmtDate(r.submitted_at),
         'Claimed': fmtDate(r.updated_at),
+        'Card Status': r.reported_lost ? 'Lost/Damaged' : 'Claimed',
     }));
 
     // Create workbook
@@ -256,7 +255,7 @@ function exportToExcel(records) {
     XLSX.utils.book_append_sheet(wb, ws, 'Claimed IDs');
 
     // Generate filename
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = new Date().toLocaleDateString('en-CA'); // YYYY-MM-DD, local date
     const exportCourse = exportCourseSelect.value;
     const courseTag = exportCourse !== 'all' ? `_${exportCourse}` : '';
     XLSX.writeFile(wb, `iUEP_Claimed_IDs${courseTag}_${dateStr}.xlsx`);

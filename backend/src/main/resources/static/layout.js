@@ -212,7 +212,8 @@ function loadHeader() {
  * Injects the sidebar navigation based on the current page's data attribute.
  */
 function loadSidebar() {
-    const currentPageId = document.body.dataset.page || 'home';
+    // An empty data-page marks a page that has no entry in the nav.
+    const currentPageId = document.body.dataset.page ?? 'home';
     const mainEl = document.querySelector('.main');
 
     if (mainEl) {
