@@ -2,7 +2,9 @@ package com.iuep.entity;
 
 import jakarta.persistence.*;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 @Entity
 @Table(name = "fb_posts")
@@ -19,8 +21,9 @@ public class FbPost {
     @Column(nullable = false)
     private String department;
 
+    /** Follows from the department code, so it is filled in on the way out rather than stored. */
     @JsonProperty("dept_label")
-    @Column(name = "dept_label", nullable = false)
+    @Transient
     private String deptLabel;
 
     @JsonProperty("page_name")
@@ -39,9 +42,10 @@ public class FbPost {
     @Column(name = "image_url", columnDefinition = "TEXT")
     private String imageUrl;
 
+    /** In UTC. */
     @JsonProperty("post_date")
     @Column(name = "post_date")
-    private String postDate;
+    private LocalDateTime postDate;
 
     private Integer likes = 0;
 
@@ -74,8 +78,10 @@ public class FbPost {
     public void setPostUrl(String postUrl) { this.postUrl = postUrl; }
     public String getImageUrl() { return imageUrl; }
     public void setImageUrl(String imageUrl) { this.imageUrl = imageUrl; }
-    public String getPostDate() { return postDate; }
-    public void setPostDate(String postDate) { this.postDate = postDate; }
+    public Instant getPostDate() { return postDate == null ? null : postDate.toInstant(ZoneOffset.UTC); }
+    public void setPostDate(Instant postDate) {
+        this.postDate = postDate == null ? null : LocalDateTime.ofInstant(postDate, ZoneOffset.UTC);
+    }
     public Integer getLikes() { return likes; }
     public void setLikes(Integer likes) { this.likes = likes; }
     public Integer getComments() { return comments; }

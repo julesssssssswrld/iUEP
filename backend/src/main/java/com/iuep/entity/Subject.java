@@ -3,7 +3,7 @@ package com.iuep.entity;
 import jakarta.persistence.*;
 
 @Entity
-@Table(name = "subjects", uniqueConstraints = @UniqueConstraint(columnNames = "subject_code"))
+@Table(name = "subjects")
 public class Subject {
 
     @Id

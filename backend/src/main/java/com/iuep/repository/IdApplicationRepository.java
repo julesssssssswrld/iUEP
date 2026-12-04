@@ -40,10 +40,9 @@ public interface IdApplicationRepository extends JpaRepository<IdApplication, Lo
     @Query("SELECT COUNT(a) FROM IdApplication a WHERE a.status = 'rejected'")
     long countRejected();
 
-    /** For each approved loss, the claim it was reported against: the newest one made before it. */
-    @Query("SELECT MAX(c.id) FROM IdApplication l, IdApplication c "
-            + "WHERE l.status = 'lost' AND c.status = 'claimed' "
-            + "AND c.studentId = l.studentId AND c.id < l.id GROUP BY l.id")
+    /** Claims whose card has since been approved as lost. */
+    @Query("SELECT DISTINCT l.claim.id FROM IdApplication l "
+            + "WHERE l.status = 'lost' AND l.claim.status = 'claimed'")
     List<Long> findClaimIdsReportedLost();
 
     boolean existsByPhotoPathOrCorPath(String photoPath, String corPath);

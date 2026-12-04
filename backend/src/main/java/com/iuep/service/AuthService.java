@@ -85,7 +85,7 @@ public class AuthService {
 
         // Keyed by the stored ID: the database also matches variants such as a trailing space.
         signups.countBirthdayAttempt(user.getStuId());
-        if (!birthday.equals(user.getBirthday())) {
+        if (!birthday.equals(user.birthdayText())) {
             return Map.of("verified", false);
         }
         signups.clearBirthdayAttempts(user.getStuId());
@@ -96,7 +96,7 @@ public class AuthService {
         result.put("middleName", user.getMiddleName());
         result.put("lastName", user.getLastName());
         result.put("course", user.getCourse());
-        result.put("yearLevel", user.getYearLevel());
+        result.put("yearLevel", user.yearLevelText());
         result.put("section", user.getSection());
         result.put("signupToken", signups.start(user.getStuId()));
         return result;
@@ -205,7 +205,7 @@ public class AuthService {
         userData.put("middleName", user.getMiddleName());
         userData.put("lastName", user.getLastName());
         userData.put("course", user.getCourse());
-        userData.put("yearLevel", user.getYearLevel());
+        userData.put("yearLevel", user.yearLevelText());
         userData.put("section", user.getSection());
         userData.put("profilePic", user.getProfilePic());
 

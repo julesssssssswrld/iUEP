@@ -1,6 +1,7 @@
 package com.iuep.entity;
 
 import jakarta.persistence.*;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
@@ -14,6 +15,7 @@ public class User {
     @Column(name = "stu_id", unique = true, nullable = false)
     private String stuId;
 
+    @Column(unique = true)
     private String username;
 
     @Column(name = "password_hash")
@@ -31,10 +33,10 @@ public class User {
     private String course;
 
     @Column(name = "year_level")
-    private String yearLevel;
+    private Integer yearLevel;
 
     private String section;
-    private String birthday;
+    private LocalDate birthday;
     private String email;
 
     @Column(name = "profile_pic", columnDefinition = "LONGTEXT")
@@ -73,14 +75,20 @@ public class User {
     public String getCourse() { return course; }
     public void setCourse(String course) { this.course = course; }
 
-    public String getYearLevel() { return yearLevel; }
-    public void setYearLevel(String yearLevel) { this.yearLevel = yearLevel; }
+    public Integer getYearLevel() { return yearLevel; }
+    public void setYearLevel(Integer yearLevel) { this.yearLevel = yearLevel; }
 
     public String getSection() { return section; }
     public void setSection(String section) { this.section = section; }
 
-    public String getBirthday() { return birthday; }
-    public void setBirthday(String birthday) { this.birthday = birthday; }
+    public LocalDate getBirthday() { return birthday; }
+    public void setBirthday(LocalDate birthday) { this.birthday = birthday; }
+
+    /** The year level as the API sends it: "3". */
+    public String yearLevelText() { return yearLevel == null ? null : yearLevel.toString(); }
+
+    /** The birthday as the API sends it: "2004-05-12". */
+    public String birthdayText() { return birthday == null ? null : birthday.toString(); }
 
     public String getEmail() { return email; }
     public void setEmail(String email) { this.email = email; }

@@ -44,16 +44,16 @@ public class DataSeeder implements CommandLineRunner {
     private static final Set<String> DEMO_STUDENT_IDS = Set.of("240475", "235828", "244556", "244530");
 
     /** Current class of the demo roster: BSIT - 3E. */
-    private static final String ROSTER_YEAR = "3";
+    private static final int ROSTER_YEAR = 3;
     private static final String ROSTER_SECTION = "E";
 
     @Override
     @Transactional
     public void run(String... args) {
+        seedCourses();
         seedDemoUsers();
         seedAdmin();
         seedFaculty();
-        seedCourses();
         seedSubjects();
         seedGrades();
     }
@@ -69,7 +69,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedUser(String stuId, String first, String middle, String last,
-                          String course, String year, String section, String birthday, String email) {
+                          String course, int year, String section, String birthday, String email) {
         User u = new User();
         u.setStuId(stuId);
         u.setFirstName(first);
@@ -78,7 +78,7 @@ public class DataSeeder implements CommandLineRunner {
         u.setCourse(course);
         u.setYearLevel(year);
         u.setSection(section);
-        u.setBirthday(birthday);
+        u.setBirthday(LocalDate.parse(birthday));
         u.setEmail(email);
         userRepo.save(u);
     }
@@ -266,7 +266,7 @@ public class DataSeeder implements CommandLineRunner {
 
         for (User user : allUsers) {
             String course = user.getCourse() != null ? user.getCourse().toUpperCase() : "";
-            int maxYear = parseYearLevel(user.getYearLevel());
+            int maxYear = user.getYearLevel() != null ? user.getYearLevel() : 2;
 
             for (int yr = 1; yr <= maxYear; yr++) {
                 int ayStart = currentAyStart - (maxYear - yr);
@@ -305,16 +305,6 @@ public class DataSeeder implements CommandLineRunner {
             "1.75","1.75","1.75","2.00","2.00","2.00","2.25","2.25",
             "2.50","2.50","2.75","3.00","INC","DRP"};
         return pool[rng.nextInt(pool.length)];
-    }
-
-    private int parseYearLevel(String yearLevel) {
-        if (yearLevel == null) return 2;
-        String t = yearLevel.trim().toLowerCase();
-        if (t.startsWith("1")) return 1;
-        if (t.startsWith("2")) return 2;
-        if (t.startsWith("3")) return 3;
-        if (t.startsWith("4")) return 4;
-        return 2;
     }
 
     private List<String[]> getSubjects(String course, int year, String semester) {

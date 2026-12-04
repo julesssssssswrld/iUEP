@@ -32,14 +32,14 @@ const FacultyStudent = (() => {
         $('admin-page-heading').textContent = name;
         document.title = `iUEP | Faculty — ${name}`;
         $('p-stuId').textContent = s.stuId;
-        $('p-course').textContent = s.course;
-        $('p-yearSection').textContent = `${s.yearLevel}-${s.section}`;
-        $('p-birthday').textContent = Staff.formatDate(`${s.birthday}T00:00:00`);
+        $('p-course').textContent = s.course || '—';
+        $('p-yearSection').textContent = [s.yearLevel, s.section].filter(Boolean).join('-') || '—';
+        $('p-birthday').textContent = Staff.formatDate(s.birthday && `${s.birthday}T00:00:00`);
         $('p-email').textContent = s.email || '—';
         $('p-registered').innerHTML = s.registered
             ? '<span class="badge badge-ok">Registered</span>'
             : '<span class="badge badge-muted">Not yet registered</span>';
-        $('g-yearLevel').dataset.default = s.yearLevel;
+        $('g-yearLevel').dataset.default = s.yearLevel || '';
     }
 
     /* ── Grades ── */

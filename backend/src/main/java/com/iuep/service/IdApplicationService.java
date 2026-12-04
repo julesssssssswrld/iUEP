@@ -8,7 +8,7 @@ import com.iuep.repository.UserRepository;
 import net.coobird.thumbnailator.Thumbnails;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -30,16 +30,19 @@ public class IdApplicationService {
     private final UserRepository userRepo;
     private final NotificationService notificationService;
     private final IdApplicationMapper appMapper;
+    private final TransactionTemplate transaction;
 
     @Value("${app.upload-dir}")
     private String uploadDir;
 
     public IdApplicationService(IdApplicationRepository appRepo, UserRepository userRepo,
-                                NotificationService notificationService, IdApplicationMapper appMapper) {
+                                NotificationService notificationService, IdApplicationMapper appMapper,
+                                TransactionTemplate transaction) {
         this.appRepo = appRepo;
         this.userRepo = userRepo;
         this.notificationService = notificationService;
         this.appMapper = appMapper;
+        this.transaction = transaction;
     }
 
     public Map<String, Object> getLatest(String stuId) {
@@ -60,7 +63,6 @@ public class IdApplicationService {
                 .orElse(null);
     }
 
-    @Transactional
     public Map<String, Object> submit(String studentId, String photoBase64, String corBase64, String libraryId) {
         if (studentId == null || photoBase64 == null || corBase64 == null || libraryId == null) {
             throw ApiException.badRequest("Missing required fields");
@@ -84,35 +86,42 @@ public class IdApplicationService {
             compressAndSave(photoBase64, idImgDir.resolve(photoFilename).toFile(), 800, 0.8f);
             compressAndSave(corBase64, idImgDir.resolve(corFilename).toFile(), 1200, 0.8f);
 
-            // Ledger cleanup: delete only unfinalized active applications to prevent spam.
-            // Keep all terminal states ('completed', 'claimed', 'rejected', 'lost', 'lost_requested', 'lost_declined')
-            List<IdApplication> existingApps = appRepo.findByStudentId(studentId);
-            IdApplication app = new IdApplication();
-            for (IdApplication existing : existingApps) {
-                String s = existing.getStatus();
-                // Delete only active in-progress applications so they only have 1 active at a time
-                if (List.of("uploaded", "received", "processing").contains(s)) {
-                    appRepo.delete(existing);
-                }
-            }
+            Map<String, Object> saved = transaction.execute(status -> replaceActiveApplication(
+                    studentId, "/uploads/id-applications/" + photoFilename,
+                    "/uploads/id-applications/" + corFilename, libraryId));
 
-            app.setStudentId(studentId);
-            app.setStatus("uploaded");
-            app.setPhotoPath("/uploads/id-applications/" + photoFilename);
-            app.setCorPath("/uploads/id-applications/" + corFilename);
-            app.setLibraryId(libraryId);
-            appRepo.save(app);
-
-            // Notify admins of new submission
+            // Sent after the commit, so a dashboard that reloads right away finds the application
             notificationService.notifyAdmins("new_submission", Map.of("studentId", studentId));
 
-            return appMapper.toMap(app);
+            return saved;
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
             log.error("Failed to save ID application for student {}", studentId, e);
             throw new RuntimeException("Failed to save ID application", e);
         }
+    }
+
+    /** Files the new application and drops any unfinished one, so a student has only one in progress. */
+    private Map<String, Object> replaceActiveApplication(String studentId, String photoPath,
+                                                         String corPath, String libraryId) {
+        userRepo.lockByStuId(studentId).orElseThrow(() -> ApiException.notFound("Student not found"));
+
+        // Finished, rejected and lost entries stay in the ledger
+        for (IdApplication existing : appRepo.findByStudentId(studentId)) {
+            if (List.of("uploaded", "received", "processing").contains(existing.getStatus())) {
+                appRepo.delete(existing);
+            }
+        }
+
+        IdApplication app = new IdApplication();
+        app.setStudentId(studentId);
+        app.setStatus("uploaded");
+        app.setPhotoPath(photoPath);
+        app.setCorPath(corPath);
+        app.setLibraryId(libraryId);
+        appRepo.save(app);
+        return appMapper.toMap(app);
     }
 
     private void compressAndSave(String base64Data, File output, int maxWidth, float quality) throws Exception {
@@ -126,42 +135,42 @@ public class IdApplicationService {
 
     /** Requests a replacement for a claimed ID */
     public Map<String, Object> reportLost(String stuId, String reason) {
-        var appOpt = appRepo.findFirstByStudentIdOrderByIdDesc(stuId);
-        if (appOpt.isEmpty()) {
-            throw ApiException.notFound("No application found for this student.");
-        }
-
-        IdApplication latestApp = appOpt.get();
-
-        // Allow reporting from 'claimed' or 'lost_declined' states
-        if (!"claimed".equals(latestApp.getStatus()) && !"lost_declined".equals(latestApp.getStatus())) {
-            throw ApiException.badRequest("Only fully claimed IDs or declined requests can be reported as lost or damaged.");
-        }
-
-        // Find the original claimed application to carry forward its data
-        IdApplication claimedApp = latestApp;
-        if (!"claimed".equals(latestApp.getStatus())) {
-            claimedApp = appRepo.findByStudentIdOrderByIdDesc(stuId).stream()
-                    .filter(app -> "claimed".equals(app.getStatus()))
-                    .findFirst()
-                    .orElse(latestApp);
-        }
-
-        // Create a new ledger entry for the request, carrying forward key data
-        IdApplication lostRequest = new IdApplication();
-        lostRequest.setStudentId(stuId);
-        lostRequest.setStatus("lost_requested");
-        lostRequest.setLostReason(reason);
-        lostRequest.setUpdatedBy("student");
-        // Carry forward the original ID data so admin can see what was lost
-        lostRequest.setPhotoPath(claimedApp.getPhotoPath());
-        lostRequest.setCorPath(claimedApp.getCorPath());
-        lostRequest.setLibraryId(claimedApp.getLibraryId());
-        appRepo.save(lostRequest);
+        transaction.executeWithoutResult(status -> fileLossReport(stuId, reason));
 
         // Notify admins of lost ID request
         notificationService.notifyAdmins("status_update", Map.of("studentId", stuId, "status", "lost_requested"));
 
         return Map.of("success", true, "message", "Replacement request submitted. Awaiting admin approval.");
+    }
+
+    private void fileLossReport(String stuId, String reason) {
+        // Locked first, so a second report waits and then sees this one
+        userRepo.lockByStuId(stuId);
+
+        IdApplication latest = appRepo.findFirstByStudentIdOrderByIdDesc(stuId)
+                .orElseThrow(() -> ApiException.notFound("No application found for this student."));
+        // Allow reporting from 'claimed' or 'lost_declined' states
+        String notReportable = "Only fully claimed IDs or declined requests can be reported as lost or damaged.";
+        if (!List.of("claimed", "lost_declined").contains(latest.getStatus())) {
+            throw ApiException.badRequest(notReportable);
+        }
+
+        IdApplication claim = "claimed".equals(latest.getStatus())
+                ? latest
+                : appRepo.findByStudentIdOrderByIdDesc(stuId).stream()
+                        .filter(app -> "claimed".equals(app.getStatus()))
+                        .findFirst()
+                        .orElse(latest.getClaim());
+        if (claim == null) {
+            throw ApiException.badRequest(notReportable);
+        }
+
+        IdApplication request = new IdApplication();
+        request.setStudentId(stuId);
+        request.setStatus("lost_requested");
+        request.setLostReason(reason);
+        request.setUpdatedBy("student");
+        request.setClaim(claim);
+        appRepo.save(request);
     }
 }

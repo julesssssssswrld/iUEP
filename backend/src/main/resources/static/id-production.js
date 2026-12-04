@@ -154,7 +154,7 @@ async function buildCardData(app) {
         studentId: app?.student_id || user?.stu_id || '000000',
         course: activeCourse || 'BSIT',
         college,
-        photoBase64: app?.photo_url || app?.photo_base64 || '',
+        photoBase64: app?.photo_url || '',
         logoBase64,
     };
 }

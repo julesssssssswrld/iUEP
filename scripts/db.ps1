@@ -16,7 +16,7 @@
     DB_BIN  folder containing mysql.exe if it is not found automatically
     DB_URL  full JDBC URL; when set, the check is skipped and the app checks on its own
 
-  Table creation is done by the application on startup.
+  The application creates and upgrades the tables itself on startup.
 #>
 param(
     [Parameter(Mandatory = $true)][ValidateSet('check', 'ensure', 'setup')][string]$Action
@@ -148,9 +148,9 @@ function Assert-Client {
 function New-Database([switch]$ResetPassword) {
     $secret = $DbPass.Replace('\', '\\').Replace("'", "''")
     $userHosts = if ($IsLocal) { 'localhost', '127.0.0.1' } else { , '%' }
-    # "mvnw test" creates and drops the *_test database itself; it only needs the permission.
+    # "mvnw test" creates and drops its test databases itself; it only needs the permission.
     $grants = @($DbName)
-    if ($IsLocal) { $grants += "${DbName}_test" }
+    if ($IsLocal) { $grants += "${DbName}_test", "${DbName}_upgrade_test" }
 
     $sql = @("CREATE DATABASE IF NOT EXISTS ``$DbName`` CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;")
     foreach ($userHost in $userHosts) {

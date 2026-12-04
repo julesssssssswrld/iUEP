@@ -33,9 +33,9 @@ public class UserController {
         map.put("middle_name", user.getMiddleName());
         map.put("last_name", user.getLastName());
         map.put("course", user.getCourse());
-        map.put("year_level", user.getYearLevel());
+        map.put("year_level", user.yearLevelText());
         map.put("section", user.getSection());
-        map.put("birthday", user.getBirthday());
+        map.put("birthday", user.birthdayText());
         map.put("email", user.getEmail());
         map.put("profile_pic", user.getProfilePic());
         map.put("created_at", user.getCreatedAt());

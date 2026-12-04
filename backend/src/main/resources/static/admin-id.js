@@ -258,7 +258,7 @@ async function openReview(appId) {
         currentReviewId = app.id;
 
         // Populate fields
-        ADMIN_DOM.reviewPhoto.src = app.photo_url || app.photo_base64 || '';
+        ADMIN_DOM.reviewPhoto.src = app.photo_url || '';
         ADMIN_DOM.reviewName.textContent = buildFullName(app);
         ADMIN_DOM.reviewStuId.textContent = app.stu_id || app.student_id;
         ADMIN_DOM.reviewCourse.textContent = app.course || '—';
@@ -268,7 +268,7 @@ async function openReview(appId) {
         ADMIN_DOM.reviewDate.textContent = formatShortDate(app.submitted_at);
 
         // COR — set img src. Link click opens in new tab.
-        const corSrc = app.cor_url || app.cor_base64 || '';
+        const corSrc = app.cor_url || '';
         ADMIN_DOM.reviewCor.src = corSrc;
         ADMIN_DOM.reviewCorLink.dataset.corSrc = corSrc;
 
@@ -318,7 +318,7 @@ async function renderAdminSvgPreview(app) {
         studentId: app.stu_id || app.student_id || '000000',
         course: app.course || 'BSIT',
         college: college,
-        photoBase64: app.photo_url || app.photo_base64 || '',
+        photoBase64: app.photo_url || '',
         logoBase64: logoBase64,
     });
 }

@@ -29,11 +29,9 @@ public class IdApplicationMapper {
         map.put("id", app.getId());
         map.put("student_id", app.getStudentId());
         map.put("status", app.getStatus());
-        map.put("photo_base64", app.getPhotoBase64());
-        map.put("cor_base64", app.getCorBase64());
-        map.put("photo_path", app.getPhotoPath());
-        map.put("cor_path", app.getCorPath());
-        map.put("library_id", app.getLibraryId());
+        map.put("photo_path", app.cardPhotoPath());
+        map.put("cor_path", app.cardCorPath());
+        map.put("library_id", app.cardLibraryId());
         map.put("rejection_reason", app.getRejectionReason());
         map.put("lost_reason", app.getLostReason());
         map.put("submitted_at", app.getSubmittedAt());
@@ -41,8 +39,8 @@ public class IdApplicationMapper {
         map.put("updated_by", app.getUpdatedBy());
 
         // photo_url / cor_url for frontend compatibility
-        map.put("photo_url", app.getPhotoPath() != null ? app.getPhotoPath() : app.getPhotoBase64());
-        map.put("cor_url", app.getCorPath() != null ? app.getCorPath() : app.getCorBase64());
+        map.put("photo_url", app.cardPhotoPath());
+        map.put("cor_url", app.cardCorPath());
 
         // Enrich with student info
         userRepo.findByStuId(app.getStudentId()).ifPresent(user -> {
@@ -50,7 +48,7 @@ public class IdApplicationMapper {
             map.put("middle_name", user.getMiddleName());
             map.put("last_name", user.getLastName());
             map.put("course", user.getCourse());
-            map.put("year_level", user.getYearLevel());
+            map.put("year_level", user.yearLevelText());
             map.put("section", user.getSection());
             map.put("stu_id", user.getStuId());
         });

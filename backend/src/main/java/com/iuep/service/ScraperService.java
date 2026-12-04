@@ -20,9 +20,12 @@ import org.springframework.web.client.RestTemplate;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
+import java.time.temporal.TemporalAccessor;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -193,7 +196,13 @@ public class ScraperService {
         // Hide posts without a caption (e.g. rows stored before captionless posts were filtered out).
         return posts.stream()
                 .filter(p -> p.getPostText() != null && !p.getPostText().isBlank())
+                .peek(p -> p.setDeptLabel(departmentLabel(p.getDepartment())))
                 .toList();
+    }
+
+    private static String departmentLabel(String department) {
+        DeptConfig config = DEPARTMENTS.get(department);
+        return config == null ? null : config.label();
     }
 
     /** Returns recent scrape log entries. */
@@ -460,7 +469,7 @@ public class ScraperService {
             try {
                 // Posts with no caption would show up as "Untitled Post" — don't store them.
                 if (extractString(item, TEXT_KEYS) == null) { blank++; continue; }
-                if (upsertPost(item, department, config)) upserted++; else skipped++;
+                if (upsertPost(item, department)) upserted++; else skipped++;
             } catch (Exception e) {
                 // One malformed post must not discard the rest of the batch.
                 skipped++;
@@ -491,7 +500,7 @@ public class ScraperService {
      * Returns true if a new or updated post was saved.
      */
     @SuppressWarnings("unchecked")
-    private boolean upsertPost(Map<String, Object> item, String department, DeptConfig config) {
+    private boolean upsertPost(Map<String, Object> item, String department) {
         // Extract the post ID — Apify may use "postId", "post_id", or "facebookId"
         String fbPostId = extractString(item, "postId", "post_id", "facebookId");
         if (fbPostId == null || fbPostId.isBlank()) {
@@ -508,7 +517,6 @@ public class ScraperService {
         FbPost post = postRepo.findByFbPostId(fbPostId).orElseGet(FbPost::new);
         post.setFbPostId(fbPostId);
         post.setDepartment(department);
-        post.setDeptLabel(config.label());
         post.setPageName(extractString(item, "pageName", "author", "page_name"));
         post.setPostText(extractString(item, TEXT_KEYS));
         post.setPostUrl(extractString(item, "url", "post_url", "postUrl"));
@@ -561,19 +569,21 @@ public class ScraperService {
      * are no usable posts yet (which means: do the first-run seed scrape).
      */
     String latestPostDate(String department) {
-        Instant newest = null;
-        for (FbPost p : postRepo.findByDepartmentOrderByPostDateDesc(department)) {
-            Instant date = parsePostDate(p.getPostDate());
-            if (date != null && (newest == null || date.isAfter(newest))) newest = date;
-        }
-        return newest == null ? null : newest.toString();
+        return postRepo.findByDepartmentOrderByPostDateDesc(department).stream()
+                .map(FbPost::getPostDate)
+                .filter(Objects::nonNull)
+                .max(Comparator.naturalOrder())
+                .map(Instant::toString)
+                .orElse(null);
     }
 
-    /** Stored post dates are UTC: Apify's ISO strings end in "Z", and a date without a zone is read the same way. */
-    private static Instant parsePostDate(String raw) {
-        if (raw == null) return null;
+    /** Reads an ISO date. Apify's end in "Z"; one without a zone is taken as UTC too. Null if unreadable. */
+    private static Instant parseIsoDate(String raw) {
         try {
-            return raw.endsWith("Z") ? Instant.parse(raw) : LocalDateTime.parse(raw).toInstant(ZoneOffset.UTC);
+            TemporalAccessor date = DateTimeFormatter.ISO_DATE_TIME.parseBest(raw, OffsetDateTime::from, LocalDateTime::from);
+            return date instanceof OffsetDateTime zoned
+                    ? zoned.toInstant()
+                    : ((LocalDateTime) date).toInstant(ZoneOffset.UTC);
         } catch (DateTimeParseException e) {
             return null;
         }
@@ -633,10 +643,9 @@ public class ScraperService {
 
     /**
      * Extracts the post date from Apify response.
-     * Apify returns "time" as a Unix timestamp in seconds.
-     * Converts it to an ISO 8601 date string that the frontend can parse.
+     * Apify returns "time" as a Unix timestamp in seconds, but may also send an ISO 8601 string.
      */
-    String extractPostDate(Map<String, Object> item) {
+    Instant extractPostDate(Map<String, Object> item) {
         // Try "time" first (Unix seconds), then "timestamp", "date"
         for (String key : new String[]{"time", "timestamp", "date"}) {
             Object val = item.get(key);
@@ -646,17 +655,16 @@ public class ScraperService {
                 if (epochSeconds > 4_000_000_000L) {
                     epochSeconds = epochSeconds / 1000;
                 }
-                return Instant.ofEpochSecond(epochSeconds).toString();
+                return Instant.ofEpochSecond(epochSeconds);
             }
             if (val instanceof String s && !s.isBlank()) {
                 // Try parsing as a number (Unix timestamp as string)
                 try {
                     long epochSeconds = Long.parseLong(s);
                     if (epochSeconds > 4_000_000_000L) epochSeconds = epochSeconds / 1000;
-                    return Instant.ofEpochSecond(epochSeconds).toString();
+                    return Instant.ofEpochSecond(epochSeconds);
                 } catch (NumberFormatException ignored) {
-                    // Already an ISO string or similar — use as-is
-                    return s;
+                    return parseIsoDate(s);
                 }
             }
         }

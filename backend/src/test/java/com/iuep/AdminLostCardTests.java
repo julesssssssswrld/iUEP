@@ -48,11 +48,14 @@ class AdminLostCardTests {
                         .contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body)))
                 .andExpect(status().isCreated());
         List<Long> ids = new ArrayList<>();
+        IdApplication claim = null;
         for (String applicationStatus : statuses) {
             IdApplication app = new IdApplication();
             app.setStudentId(stuId);
             app.setStatus(applicationStatus);
+            if (applicationStatus.startsWith("lost")) app.setClaim(claim);
             ids.add(appRepo.save(app).getId());
+            if ("claimed".equals(applicationStatus)) claim = app;
         }
         return ids;
     }

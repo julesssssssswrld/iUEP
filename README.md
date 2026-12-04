@@ -69,7 +69,7 @@ The scraper runs about a minute after startup and checks each page at most once 
 
 ## Database
 
-On a local server, `start.bat` creates the `iuep` database and a passwordless `iuep` user (local connections only) if they are missing. The app then creates the tables, seeds missing data and checks the result. If the database can't be reached or any of that fails, iUEP does not start.
+On a local server, `start.bat` creates the `iuep` database and a passwordless `iuep` user (local connections only) if they are missing. The app then creates or upgrades the tables, seeds missing data and checks the result. If the database can't be reached or any of that fails, iUEP does not start.
 
 To create them by hand, or to reset the `iuep` user's password to `DB_PASSWORD`:
 
@@ -88,7 +88,11 @@ powershell -ExecutionPolicy Bypass -File scripts\db.ps1 setup
 
 ID photos, CORs and profile pictures are files in `uploads/`; the database stores only their paths. Back up the two together.
 
-Hibernate adds new tables and columns but never renames, removes or retypes existing ones. After a change like that, drop the database and let the next start rebuild it. This deletes everything that isn't seed data.
+### Schema changes
+
+[Flyway](https://flywaydb.org) runs the scripts in `backend/src/main/resources/db/migration` on startup, and Hibernate only checks that the entities match. To change the schema, add the next `V<number>__description.sql` there. Don't edit a script that has already run.
+
+A database created before the migrations is upgraded in place on the next start. **Back up the database and `uploads/` first**, because a schema change that fails partway is not rolled back. If a row breaks one of the new rules (a grade for a student who doesn't exist, two students with the same username), startup stops before changing that data and lists what to correct.
 
 ### XAMPP table damage
 
@@ -107,7 +111,7 @@ cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Tests need the database server running. They create an `iuep_test` database and drop it afterwards:
+Tests need the database server running. They create the `iuep_test` and `iuep_upgrade_test` databases and drop them afterwards. If the `iuep` user was set up before `iuep_upgrade_test` existed, run the setup command above once to grant it.
 
 ```powershell
 cd backend

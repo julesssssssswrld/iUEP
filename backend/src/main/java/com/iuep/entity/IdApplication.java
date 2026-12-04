@@ -2,6 +2,7 @@ package com.iuep.entity;
 
 import jakarta.persistence.*;
 import java.time.LocalDateTime;
+import java.util.function.Function;
 
 @Entity
 @Table(name = "id_applications")
@@ -17,11 +18,10 @@ public class IdApplication {
     @Column(nullable = false)
     private String status = "uploaded";
 
-    @Column(name = "photo_base64", columnDefinition = "LONGTEXT")
-    private String photoBase64;
-
-    @Column(name = "cor_base64", columnDefinition = "LONGTEXT")
-    private String corBase64;
+    /** For a loss report, the claimed card it is about. */
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "claim_id")
+    private IdApplication claim;
 
     @Column(name = "photo_path")
     private String photoPath;
@@ -68,11 +68,20 @@ public class IdApplication {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
 
-    public String getPhotoBase64() { return photoBase64; }
-    public void setPhotoBase64(String photoBase64) { this.photoBase64 = photoBase64; }
+    public IdApplication getClaim() { return claim; }
+    public void setClaim(IdApplication claim) { this.claim = claim; }
 
-    public String getCorBase64() { return corBase64; }
-    public void setCorBase64(String corBase64) { this.corBase64 = corBase64; }
+    /** Photo on the card this row is about: its own, or else the claimed card's. */
+    public String cardPhotoPath() { return fromCard(IdApplication::getPhotoPath); }
+
+    public String cardCorPath() { return fromCard(IdApplication::getCorPath); }
+
+    public String cardLibraryId() { return fromCard(IdApplication::getLibraryId); }
+
+    private String fromCard(Function<IdApplication, String> field) {
+        String own = field.apply(this);
+        return own != null || claim == null ? own : claim.fromCard(field);
+    }
 
     public String getPhotoPath() { return photoPath; }
     public void setPhotoPath(String photoPath) { this.photoPath = photoPath; }

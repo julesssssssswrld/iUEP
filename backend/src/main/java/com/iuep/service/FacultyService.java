@@ -68,7 +68,7 @@ public class FacultyService {
         String s = blankToNull(section);
         return userRepo.findAll().stream()
                 .filter(u -> c == null || c.equalsIgnoreCase(u.getCourse()))
-                .filter(u -> y == null || y.equals(u.getYearLevel()))
+                .filter(u -> y == null || y.equals(u.yearLevelText()))
                 .filter(u -> s == null || s.equalsIgnoreCase(u.getSection()))
                 .sorted(Comparator.comparing((User u) -> nz(u.getLastName()), String.CASE_INSENSITIVE_ORDER)
                         .thenComparing(u -> nz(u.getFirstName()), String.CASE_INSENSITIVE_ORDER))
@@ -271,7 +271,7 @@ public class FacultyService {
     // ══════════════════════════════════════════════
 
     private record StudentInput(String stuId, String firstName, String middleName, String lastName,
-                                String course, String yearLevel, String section, String birthday, String email) {
+                                String course, int yearLevel, String section, LocalDate birthday, String email) {
         String describe() {
             return String.format("%s, %s %s | %s %s-%s | bday=%s | email=%s",
                     lastName, firstName, middleName != null ? middleName : "",
@@ -310,11 +310,12 @@ public class FacultyService {
         }
         section = section.toUpperCase(Locale.ROOT);
 
-        String birthday = str(body, "birthday");
-        if (birthday == null) throw ApiException.badRequest("Birthday is required (YYYY-MM-DD).");
+        String birthdayText = str(body, "birthday");
+        if (birthdayText == null) throw ApiException.badRequest("Birthday is required (YYYY-MM-DD).");
+        LocalDate birthday;
         try {
-            LocalDate d = LocalDate.parse(birthday);
-            if (d.isAfter(LocalDate.now()) || d.getYear() < 1900) {
+            birthday = LocalDate.parse(birthdayText);
+            if (birthday.isAfter(LocalDate.now()) || birthday.getYear() < 1900) {
                 throw ApiException.badRequest("Birthday is out of range.");
             }
         } catch (DateTimeParseException e) {
@@ -329,7 +330,8 @@ public class FacultyService {
             email = email.toLowerCase(Locale.ROOT);
         }
 
-        return new StudentInput(stuId, firstName, middleName, lastName, course, yearLevel, section, birthday, email);
+        return new StudentInput(stuId, firstName, middleName, lastName, course, Integer.parseInt(yearLevel),
+                section, birthday, email);
     }
 
     private String requireName(String value, String label) {
@@ -439,9 +441,9 @@ public class FacultyService {
         m.put("middleName", u.getMiddleName());
         m.put("lastName", u.getLastName());
         m.put("course", u.getCourse());
-        m.put("yearLevel", u.getYearLevel());
+        m.put("yearLevel", u.yearLevelText());
         m.put("section", u.getSection());
-        m.put("birthday", u.getBirthday());
+        m.put("birthday", u.birthdayText());
         m.put("email", u.getEmail());
         m.put("registered", u.getUsername() != null);
         m.put("createdAt", u.getCreatedAt());

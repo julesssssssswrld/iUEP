@@ -32,7 +32,7 @@ public class GradeService {
                 .orElseThrow(() -> ApiException.notFound("Student not found."));
 
         // Resolve the student's current year level from their profile
-        int studentYearLevel = parseYearLevel(user.getYearLevel());
+        int studentYearLevel = user.getYearLevel() != null ? user.getYearLevel() : 1;
 
         // Fetch grades based on filters
         List<StudentGrade> grades;
@@ -75,26 +75,7 @@ public class GradeService {
         result.put("availableYears", availableYears);
         result.put("availableSemesters", availableSemesters);
         result.put("studentYearLevel", studentYearLevel);
-        result.put("studentYearLevelLabel", user.getYearLevel());
+        result.put("studentYearLevelLabel", user.yearLevelText());
         return result;
-    }
-
-    /**
-     * Parses "1st Year", "2nd Year", etc. into an integer.
-     * Returns 1 as default if unparseable.
-     */
-    static int parseYearLevel(String yearLevel) {
-        if (yearLevel == null || yearLevel.isBlank()) return 1;
-        String trimmed = yearLevel.trim().toLowerCase();
-        if (trimmed.startsWith("1")) return 1;
-        if (trimmed.startsWith("2")) return 2;
-        if (trimmed.startsWith("3")) return 3;
-        if (trimmed.startsWith("4")) return 4;
-        if (trimmed.startsWith("5")) return 5;
-        // Try extracting a digit
-        for (char c : trimmed.toCharArray()) {
-            if (Character.isDigit(c)) return Character.getNumericValue(c);
-        }
-        return 1;
     }
 }
