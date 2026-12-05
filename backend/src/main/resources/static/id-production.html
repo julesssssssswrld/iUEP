@@ -160,8 +160,26 @@
                     <!-- COR Upload -->
                     <div class="id-form-group">
                         <label for="id-form-cor">Certificate of Registration (COR) <span class="required">*</span></label>
-                        <input type="file" id="id-form-cor" accept=".png, .jpg, .jpeg, image/*" required>
-                        <p class="sub-text">Upload a clear photo of your COR (JPG or PNG only)</p>
+                        <div id="id-form-cor-drop" class="file-drop">
+                            <input type="file" id="id-form-cor" accept=".png, .jpg, .jpeg, image/*" required aria-describedby="id-form-cor-hint">
+                            <svg xmlns="http://www.w3.org/2000/svg" height="40px" viewBox="0 -960 960 960" width="40px" fill="var(--uep-blue)" aria-hidden="true">
+                                <path d="M440-320v-326L336-542l-56-58 200-200 200 200-56 58-104-104v326h-80ZM240-160q-33 0-56.5-23.5T160-240v-120h80v120h480v-120h80v120q0 33-23.5 56.5T720-160H240Z"/>
+                            </svg>
+                            <span>Click or drag your COR here</span>
+                            <span id="id-form-cor-hint" class="sub-text">A clear photo, JPG or PNG</span>
+                        </div>
+                        <figure id="id-form-cor-preview" class="file-preview hidden">
+                            <img id="id-form-cor-image" alt="Preview of your COR">
+                            <button type="button" id="id-form-cor-remove" class="file-preview-remove" aria-label="Remove COR">
+                                <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor" aria-hidden="true">
+                                    <path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/>
+                                </svg>
+                            </button>
+                            <figcaption>
+                                <span id="id-form-cor-name"></span>
+                                <span id="id-form-cor-size" class="sub-text"></span>
+                            </figcaption>
+                        </figure>
                     </div>
 
                     <!-- Read-only Student Info -->

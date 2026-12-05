@@ -57,6 +57,12 @@ function cacheDom() {
         formCancel: document.getElementById('id-form-cancel'),
         formPhoto: document.getElementById('id-form-photo'),
         formCor: document.getElementById('id-form-cor'),
+        formCorDrop: document.getElementById('id-form-cor-drop'),
+        formCorPreview: document.getElementById('id-form-cor-preview'),
+        formCorImage: document.getElementById('id-form-cor-image'),
+        formCorName: document.getElementById('id-form-cor-name'),
+        formCorSize: document.getElementById('id-form-cor-size'),
+        formCorRemove: document.getElementById('id-form-cor-remove'),
         formLib: document.getElementById('id-form-lib'),
         formPhotoPreview: document.getElementById('id-form-photo-preview'),
         formPhotoCrop: document.getElementById('id-form-photo-crop'),
@@ -546,6 +552,7 @@ function openApplicationForm() {
     DOM.formPopover.showPopover();
     DOM.form.reset();
     clearIdPhoto();
+    clearCor();
 
     // Populate student info fields from the current session user
     const user = (typeof getSessionUser === 'function') ? getSessionUser() : null;
@@ -633,7 +640,7 @@ async function handleFormSubmit(e) {
         try {
             corBase64 = await toUploadDataUrl(corFile, IMAGE_UPLOADS.cor);
         } catch (err) {
-            DOM.formCor.value = '';
+            clearCor();
             DOM.formCor.focus();
             showToast(err.message, true);
             return;
@@ -739,6 +746,59 @@ async function handlePhotoChange() {
 }
 
 /* ──────────────────────────────────────────────
+ *  COR Upload
+ * ────────────────────────────────────────────── */
+
+/** Counts COR choices, so a slow decode cannot replace a newer choice or undo a clear */
+let _corRequest = 0;
+
+function formatFileSize(bytes) {
+    return bytes < 1024 * 1024
+        ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+        : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+/** Removes the chosen COR and shows the empty upload box again. */
+function clearCor() {
+    _corRequest += 1;
+    const url = DOM.formCorImage.getAttribute('src');
+    if (url) URL.revokeObjectURL(url);
+    DOM.formCorImage.removeAttribute('src');
+    DOM.formCor.value = '';
+    DOM.formCorDrop.classList.remove('hidden', 'dragging');
+    DOM.formCorPreview.classList.add('hidden');
+}
+
+async function handleCorChange() {
+    const file = DOM.formCor.files[0];
+    if (!file) {
+        clearCor();
+        return;
+    }
+
+    const request = ++_corRequest;
+    try {
+        const { url } = await loadImageFile(file);
+        if (request !== _corRequest) {
+            URL.revokeObjectURL(url);
+            return;
+        }
+        DOM.formCorImage.src = url;
+        DOM.formCorName.textContent = file.name;
+        DOM.formCorName.title = file.name;
+        DOM.formCorSize.textContent = formatFileSize(file.size);
+        DOM.formCorDrop.classList.add('hidden');
+        DOM.formCorPreview.classList.remove('hidden');
+        DOM.formCorRemove.focus();
+    } catch (err) {
+        if (request !== _corRequest) return;
+        clearCor();
+        DOM.formCor.focus();
+        showToast(err.message, true);
+    }
+}
+
+/* ──────────────────────────────────────────────
  *  Fullscreen ID Card Popover
  * ────────────────────────────────────────────── */
 
@@ -784,6 +844,17 @@ async function initIdProduction() {
     DOM.formPhoto.addEventListener('change', handlePhotoChange);
     DOM.formPhotoPreview.addEventListener('click', () => DOM.formPhoto.click());
     DOM.formPhotoChange.addEventListener('click', () => DOM.formPhoto.click());
+
+    // COR upload and preview
+    DOM.formCor.addEventListener('change', handleCorChange);
+    DOM.formCor.addEventListener('dragenter', () => DOM.formCorDrop.classList.add('dragging'));
+    ['dragleave', 'drop'].forEach((type) => {
+        DOM.formCor.addEventListener(type, () => DOM.formCorDrop.classList.remove('dragging'));
+    });
+    DOM.formCorRemove.addEventListener('click', () => {
+        clearCor();
+        DOM.formCor.focus();
+    });
 
     // Lost ID form binding
     if (DOM.lostClose) DOM.lostClose.addEventListener('click', closeLostForm);
