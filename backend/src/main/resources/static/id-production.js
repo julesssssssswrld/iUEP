@@ -58,8 +58,9 @@ function cacheDom() {
         formPhoto: document.getElementById('id-form-photo'),
         formCor: document.getElementById('id-form-cor'),
         formLib: document.getElementById('id-form-lib'),
-        formPreviewImg: document.getElementById('id-form-preview-img'),
         formPhotoPreview: document.getElementById('id-form-photo-preview'),
+        formPhotoCrop: document.getElementById('id-form-photo-crop'),
+        formPhotoChange: document.getElementById('id-form-photo-change'),
         authGuard: document.getElementById('id-auth-guard'),
         content: document.getElementById('id-production-content'),
         fullscreenPopover: document.getElementById('id-fullscreen-popover'),
@@ -544,8 +545,7 @@ function updateStatusBar(currentStatus) {
 function openApplicationForm() {
     DOM.formPopover.showPopover();
     DOM.form.reset();
-    DOM.formPreviewImg.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
-    setPhotoCaption('Click to upload photo');
+    clearIdPhoto();
 
     // Populate student info fields from the current session user
     const user = (typeof getSessionUser === 'function') ? getSessionUser() : null;
@@ -593,17 +593,23 @@ function showToast(message, isError = false) {
 }
 
 /**
- * Handles form submission — reads files, saves to localStorage.
+ * Handles form submission: converts both images and sends the application.
  * @param {Event} e - Submit event.
  */
 async function handleFormSubmit(e) {
     e.preventDefault();
 
-    const photoFile = DOM.formPhoto.files[0];
     const corFile = DOM.formCor.files[0];
     const libraryId = DOM.formLib.value.trim();
 
-    if (!photoFile || !corFile || !libraryId) {
+    // The photo input is hidden, so the browser cannot report it as missing
+    if (!_idPhoto) {
+        showToast('Please choose an ID photo.', true);
+        DOM.formPhotoPreview.focus();
+        return;
+    }
+
+    if (!corFile || !libraryId) {
         return; // HTML5 validation will handle this
     }
 
@@ -622,9 +628,16 @@ async function handleFormSubmit(e) {
     submitBtn.innerHTML = `<span class="btn-spinner"></span>Submitting...`;
 
     try {
-        // Compress images to JPEG via canvas (handles PNG transparency)
-        const photoBase64 = await fileToBase64(photoFile, 800);
-        const corBase64 = await fileToBase64(corFile, 1200);
+        const photoBase64 = await toUploadDataUrl(_idPhoto, IMAGE_UPLOADS.idPhoto, _idPhotoCrop.getCrop());
+        let corBase64;
+        try {
+            corBase64 = await toUploadDataUrl(corFile, IMAGE_UPLOADS.cor);
+        } catch (err) {
+            DOM.formCor.value = '';
+            DOM.formCor.focus();
+            showToast(err.message, true);
+            return;
+        }
 
         const studentId = getCurrentStudentId();
 
@@ -688,78 +701,41 @@ async function handleLostFormSubmit(e) {
 }
 
 /* ──────────────────────────────────────────────
- *  Photo Preview
+ *  ID Photo
  * ────────────────────────────────────────────── */
 
-function handlePhotoPreview() {
+/** The photo shown in the crop control, or null while none is chosen */
+let _idPhoto = null;
+let _idPhotoCrop = null;
+
+/** Switches between the empty upload box and the crop control. */
+function showIdPhotoCrop(visible) {
+    DOM.formPhotoPreview.classList.toggle('hidden', visible);
+    DOM.formPhotoCrop.classList.toggle('hidden', !visible);
+    DOM.formPhotoChange.classList.toggle('hidden', !visible);
+}
+
+function clearIdPhoto() {
+    _idPhoto = null;
+    _idPhotoCrop.clear();
+    DOM.formPhoto.value = '';
+    showIdPhotoCrop(false);
+}
+
+async function handlePhotoChange() {
     const file = DOM.formPhoto.files[0];
-    if (!file) return;
+    if (!file) return; // A cancelled file dialog keeps the current photo
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-        DOM.formPreviewImg.src = e.target.result;
-        setPhotoCaption(file.name);
-    };
-    reader.readAsDataURL(file);
-}
-
-/** Long file names are cut off with an ellipsis; the tooltip keeps the full text. */
-function setPhotoCaption(text) {
-    const caption = DOM.formPhotoPreview.querySelector('p');
-    caption.textContent = text;
-    caption.title = text;
-}
-
-/* ──────────────────────────────────────────────
- *  Helpers
- * ────────────────────────────────────────────── */
-
-/**
- * Compresses an image File to a JPEG base64 data URL via canvas.
- * Handles PNGs (including those with transparency) by drawing onto
- * a white background before exporting as JPEG.
- * @param {File} file - The image file to compress.
- * @param {number} [maxWidth=1200] - Max width to resize to.
- * @param {number} [quality=0.8] - JPEG quality (0–1).
- * @returns {Promise<string>} JPEG base64 data URL.
- */
-function fileToBase64(file, maxWidth = 1200, quality = 0.8) {
-    return new Promise((resolve, reject) => {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-
-        img.onload = () => {
-            let w = img.width;
-            let h = img.height;
-
-            if (w > maxWidth) {
-                const ratio = maxWidth / w;
-                w = maxWidth;
-                h = Math.round(h * ratio);
-            }
-
-            const canvas = document.createElement('canvas');
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext('2d');
-
-            // Fill white background (handles PNG transparency)
-            ctx.fillStyle = '#FFFFFF';
-            ctx.fillRect(0, 0, w, h);
-            ctx.drawImage(img, 0, 0, w, h);
-
-            const result = canvas.toDataURL('image/jpeg', quality);
-            URL.revokeObjectURL(url);
-            resolve(result);
-        };
-
-        img.onerror = () => {
-            URL.revokeObjectURL(url);
-            reject(new Error('Failed to load image for compression.'));
-        };
-
-        img.src = url;
-    });
+    try {
+        if (!await _idPhotoCrop.load(file)) return;
+        _idPhoto = file;
+        showIdPhotoCrop(true);
+        _idPhotoCrop.focus();
+    } catch (err) {
+        clearIdPhoto();
+        DOM.formPhotoPreview.focus();
+        showToast(err.message, true);
+    }
 }
 
 /* ──────────────────────────────────────────────
@@ -802,10 +778,12 @@ async function initIdProduction() {
     DOM.formClose.addEventListener('click', closeApplicationForm);
     DOM.formCancel.addEventListener('click', closeApplicationForm);
     DOM.form.addEventListener('submit', handleFormSubmit);
-    DOM.formPhoto.addEventListener('change', handlePhotoPreview);
 
-    // Click photo preview area to trigger file input
+    // ID photo upload and crop
+    _idPhotoCrop = createImageCrop(DOM.formPhotoCrop);
+    DOM.formPhoto.addEventListener('change', handlePhotoChange);
     DOM.formPhotoPreview.addEventListener('click', () => DOM.formPhoto.click());
+    DOM.formPhotoChange.addEventListener('click', () => DOM.formPhoto.click());
 
     // Lost ID form binding
     if (DOM.lostClose) DOM.lostClose.addEventListener('click', closeLostForm);

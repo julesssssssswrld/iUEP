@@ -151,11 +151,10 @@
                     <!-- Photo Upload -->
                     <div class="id-form-group">
                         <label for="id-form-photo">ID Photo <span class="required">*</span></label>
-                        <div id="id-form-photo-preview">
-                            <img src="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" alt="Preview" id="id-form-preview-img">
-                            <p class="sub-text">Click to upload photo</p>
-                        </div>
-                        <input type="file" id="id-form-photo" accept=".png, .jpg, .jpeg, image/*" required>
+                        <button type="button" id="id-form-photo-preview" class="sub-text">Click to upload photo</button>
+                        <div id="id-form-photo-crop" class="hidden"></div>
+                        <button type="button" id="id-form-photo-change" class="btn-secondary hidden">Change photo</button>
+                        <input type="file" id="id-form-photo" accept=".png, .jpg, .jpeg, image/*">
                     </div>
 
                     <!-- COR Upload -->
@@ -259,6 +258,8 @@
     <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
     <script src="ws-client.js"></script>
 
+    <script src="image-upload.js"></script>
+    <script src="image-crop.js"></script>
     <script src="id-production.js"></script>
     <script src="layout.js"></script>
 </body>
