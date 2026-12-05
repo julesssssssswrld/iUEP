@@ -27,7 +27,7 @@ The session cookie is marked `Secure`, so signing in works on `localhost` or ove
 
 These are seeded into an empty database. If someone has since changed a password, the new one applies.
 
-All three portals share one session cookie, so signing in as staff signs the student out. To show a student and a staff member side by side, open one of them in a private window.
+All three portals share one session cookie, so signing in as staff signs the student out, and an open student page returns to the login page on its next load or action. To show a student and a staff member side by side, open one of them in a private window.
 
 ### Students
 

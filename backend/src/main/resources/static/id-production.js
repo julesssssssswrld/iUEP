@@ -656,7 +656,7 @@ async function handleFormSubmit(e) {
         await renderIdPage();
     } catch (err) {
         console.error('Failed to submit application:', err);
-        showToast('Failed to submit application. Please try again.', true);
+        showToast(`Failed to submit application: ${err.message}`, true);
     } finally {
         // Restore button state
         submitBtn.disabled = false;

@@ -322,6 +322,28 @@ function logoutUser() {
 // Expose for inline onclick handlers
 window.logoutUser = logoutUser;
 
+/**
+ * Sends the student back to the login page once the session cookie no longer belongs to them.
+ * Every portal shares that cookie, so a staff sign-in in another tab replaces it, and it can expire.
+ */
+async function verifyStudentSession() {
+    const user = getSessionUser();
+    if (!user) return;
+    try {
+        const res = await fetch('/api/users/me', { headers: { Accept: 'application/json' } });
+        const replaced = res.status === 401 || res.status === 403
+            || (res.ok && (await res.json()).stu_id !== user.stu_id);
+        if (replaced) {
+            clearSessionUser();
+            window.location.replace('login.html?signedOut');
+        }
+    } catch {
+        /* offline or server down: keep the page, API calls will show their own errors */
+    }
+}
+
+window.onApiAuthFailure = verifyStudentSession;
+
 /* ──────────────────────────────────────────────
  *  Theme Toggle
  * ────────────────────────────────────────────── */
@@ -373,6 +395,7 @@ function initLayout() {
     initTheme();
     updateUserInfo();
     displayCurrentDate();
+    verifyStudentSession();
 }
 
 if (document.readyState === 'loading') {

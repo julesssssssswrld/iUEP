@@ -21,6 +21,11 @@ public class UserController {
         this.accessGuard = accessGuard;
     }
 
+    @GetMapping("/me")
+    public ResponseEntity<?> me() {
+        return ResponseEntity.ok(Map.of("stu_id", accessGuard.currentStudentId()));
+    }
+
     @GetMapping("/{stuId}")
     public ResponseEntity<?> getUser(@PathVariable String stuId) {
         accessGuard.requireSelfOrStaff(stuId);

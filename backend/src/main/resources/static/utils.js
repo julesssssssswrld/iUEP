@@ -24,7 +24,7 @@ const apiFetch = async (endpoint, options = {}) => {
         ...options,
     });
     if (!res.ok) {
-        // Staff pages (admin-layout.js) re-check the session on 401/403 and go to the login page if it has expired.
+        // Signed-in pages (layout.js, admin-layout.js) re-check the session on 401/403 and go to the login page if it is gone.
         if ((res.status === 401 || res.status === 403) && typeof window.onApiAuthFailure === 'function') {
             window.onApiAuthFailure(res.status);
         }

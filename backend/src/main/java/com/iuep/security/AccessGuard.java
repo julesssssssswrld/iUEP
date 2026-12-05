@@ -35,6 +35,15 @@ public class AccessGuard {
         return hasRole(auth, ROLE_ADMIN) || hasRole(auth, ROLE_FACULTY);
     }
 
+    /** The student ID of the logged-in student. */
+    public String currentStudentId() {
+        Authentication auth = current();
+        if (!hasRole(auth, ROLE_STUDENT)) {
+            throw ApiException.forbidden("Student access required.");
+        }
+        return auth.getName();
+    }
+
     /** The numeric id of the logged-in faculty member. */
     public Long currentFacultyId() {
         return currentStaffId(ROLE_FACULTY);

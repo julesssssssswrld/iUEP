@@ -53,6 +53,10 @@ function initLogin() {
 
     if (!form) return; // Not on login page
 
+    if (new URLSearchParams(window.location.search).has('signedOut')) {
+        showMessage(messageEl, 'You were signed out because your session ended or someone else signed in on this browser. Please log in again.');
+    }
+
     // Enforce digits-only on student ID
     stuIdInput.addEventListener('input', () => {
         stuIdInput.value = stuIdInput.value.replace(/\D/g, '').slice(0, 6);
