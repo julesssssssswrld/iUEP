@@ -21,6 +21,8 @@ function cacheSettingsDom() {
         uploadBtn: document.getElementById('upload-photo-btn'),
         removeBtn: document.getElementById('remove-photo-btn'),
         fileInput: document.getElementById('profile-photo-input'),
+        cropPopover: document.getElementById('photo-crop-popover'),
+        cropUseBtn: document.getElementById('photo-crop-use'),
         username: document.getElementById('settings-username'),
         stuId: document.getElementById('settings-stu-id'),
         firstName: document.getElementById('settings-first-name'),
@@ -141,50 +143,49 @@ async function loadMaskedEmail(stuId) {
  *  Profile Image
  * ────────────────────────────────────────────── */
 
+/** Crop control inside the "Position your photo" popup. */
+let _profileCrop;
+
 function handleProfileUpload() {
     settingsDOM.fileInput.click();
 }
 
-function handleProfileFileChange() {
+/** Opens the crop popup on the chosen file. */
+async function handleProfileFileChange() {
     const file = settingsDOM.fileInput.files[0];
     if (!file) return;
 
-    // Compress via canvas to handle PNGs and large images
-    const img = new Image();
-    const url = URL.createObjectURL(file);
+    try {
+        if (!await _profileCrop.load(file)) return;
+    } catch (err) {
+        settingsDOM.fileInput.value = '';
+        alert(err.message);
+        return;
+    }
+    settingsDOM.cropPopover.showPopover();
+    _profileCrop.focus();
+}
 
-    img.onload = () => {
-        const MAX_SIZE = 256;
-        let w = img.width;
-        let h = img.height;
+/** Takes the framed square as the new, still unsaved, picture. */
+async function handleProfileCropUse() {
+    const file = settingsDOM.fileInput.files[0];
+    const crop = _profileCrop.getCrop();
+    if (!file || !crop) return;
 
-        // Scale down to max 256px (profile pic doesn't need to be large)
-        if (w > MAX_SIZE || h > MAX_SIZE) {
-            const ratio = Math.min(MAX_SIZE / w, MAX_SIZE / h);
-            w = Math.round(w * ratio);
-            h = Math.round(h * ratio);
-        }
+    const picture = await toUploadDataUrl(file, IMAGE_UPLOADS.profilePicture, crop);
+    // The popup was closed while the picture was converting
+    if (settingsDOM.fileInput.files[0] !== file) return;
 
-        const canvas = document.createElement('canvas');
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext('2d');
-        ctx.drawImage(img, 0, 0, w, h);
+    settingsDOM.profileImg.src = picture;
+    _pendingProfilePic = picture;
+    settingsDOM.cropPopover.hidePopover();
+}
 
-        // Convert to JPEG at 80% quality (small enough for localStorage)
-        const compressed = canvas.toDataURL('image/jpeg', 0.8);
-        settingsDOM.profileImg.src = compressed;
-        _pendingProfilePic = compressed;
-
-        URL.revokeObjectURL(url);
-    };
-
-    img.onerror = () => {
-        URL.revokeObjectURL(url);
-        alert('Could not load image. Please try a different file.');
-    };
-
-    img.src = url;
+/** Runs however the popup closes, and lets the same file be chosen again. */
+function handleCropPopupToggle(event) {
+    if (event.newState !== 'closed') return;
+    _profileCrop.clear();
+    settingsDOM.fileInput.value = '';
 }
 
 function handleProfileRemove() {
@@ -397,6 +398,9 @@ function initSettings() {
     // Profile events
     settingsDOM.uploadBtn.addEventListener('click', handleProfileUpload);
     settingsDOM.fileInput.addEventListener('change', handleProfileFileChange);
+    _profileCrop = createImageCrop(document.getElementById('photo-crop'), { circle: true });
+    settingsDOM.cropUseBtn.addEventListener('click', handleProfileCropUse);
+    settingsDOM.cropPopover.addEventListener('beforetoggle', handleCropPopupToggle);
     settingsDOM.removeBtn.addEventListener('click', handleProfileRemove);
     settingsDOM.darkModeToggle.addEventListener('change', handleDarkModeToggle);
     settingsDOM.saveBtn.addEventListener('click', saveSettings);

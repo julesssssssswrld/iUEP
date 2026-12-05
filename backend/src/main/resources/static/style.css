@@ -1610,7 +1610,8 @@ input:checked+.slider::before {
     backdrop-filter: blur(0.125rem);
 }
 
-#id-form-header {
+#id-form-header,
+#photo-crop-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -1618,7 +1619,8 @@ input:checked+.slider::before {
     border-bottom: var(--default-border);
 }
 
-#id-form-header h2 {
+#id-form-header h2,
+#photo-crop-header h2 {
     font-size: var(--font-h2);
 }
 
@@ -1770,6 +1772,8 @@ input:checked+.slider::before {
 .image-crop-view img {
     position: absolute;
     max-width: none;
+    /* Transparent areas are saved white */
+    background: #fff;
     pointer-events: none;
 }
 
@@ -1837,6 +1841,15 @@ input:checked+.slider::before {
     width: 100%;
     height: 100%;
     object-fit: cover;
+}
+
+#photo-crop-popover {
+    width: min(22rem, 95vw);
+}
+
+#photo-crop {
+    align-self: center;
+    width: 18rem;
 }
 
 #profile-image-actions {

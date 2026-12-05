@@ -132,6 +132,21 @@
                 <button type="button" class="btn-secondary btn-danger-text" onclick="logoutUser()">Log Out</button>
             </div>
 
+            <!-- Profile Photo Crop Popover -->
+            <div class="id-form-popover" id="photo-crop-popover" popover role="dialog" aria-labelledby="photo-crop-heading">
+                <div id="photo-crop-header">
+                    <h2 id="photo-crop-heading">Position your photo</h2>
+                </div>
+                <div class="id-form-body">
+                    <div id="photo-crop"></div>
+                    <div class="id-form-actions">
+                        <button type="button" id="photo-crop-cancel" class="btn-secondary"
+                            popovertarget="photo-crop-popover" popovertargetaction="hide">Cancel</button>
+                        <button type="button" id="photo-crop-use" class="btn-primary">Use photo</button>
+                    </div>
+                </div>
+            </div>
+
             <!-- Save Confirmation Popover -->
             <div class="settings-toast" id="save-confirmation" popover>
                 <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="#22c55e">
@@ -143,6 +158,8 @@
         </div>
     </div>
 
+    <script src="image-upload.js"></script>
+    <script src="image-crop.js"></script>
     <script src="settings.js"></script>
     <script src="layout.js"></script>
 </body>
