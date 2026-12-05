@@ -1748,6 +1748,73 @@ input:checked+.slider::before {
 }
 
 /* ----------------------------------------------
+ *  Image crop
+ * ---------------------------------------------- */
+
+.image-crop {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xs);
+    width: 12rem;
+    max-width: 100%;
+}
+
+.image-crop[hidden] {
+    display: none;
+}
+
+.image-crop-view {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    overflow: hidden;
+    border-radius: 0.75rem;
+    background: var(--hover-bg);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+}
+
+.image-crop-view:active {
+    cursor: grabbing;
+}
+
+.image-crop-view:focus-visible {
+    outline: 0.1875rem solid var(--uep-blue);
+    outline-offset: 0.125rem;
+}
+
+.image-crop-view img {
+    position: absolute;
+    max-width: none;
+    pointer-events: none;
+}
+
+.image-crop-circle::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.55);
+    pointer-events: none;
+}
+
+.image-crop-zoom {
+    display: flex;
+    align-items: center;
+    gap: var(--space-sm);
+    font-size: var(--font-sm);
+}
+
+.image-crop-zoom input {
+    flex: 1;
+    min-width: 0;
+    height: 2.75rem;
+    accent-color: var(--uep-blue);
+    cursor: pointer;
+}
+
+/* ----------------------------------------------
  *  17c. Account Settings Page
  * ---------------------------------------------- */
 
