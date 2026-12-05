@@ -9,20 +9,21 @@ import org.springframework.stereotype.Service;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 @Service
 public class UserService {
 
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
-    private final ProfilePictureStorage pictures;
+    private final ImageStorage images;
     private final UploadCleanupService uploadCleanup;
 
     public UserService(UserRepository userRepo, PasswordEncoder passwordEncoder,
-                       ProfilePictureStorage pictures, UploadCleanupService uploadCleanup) {
+                       ImageStorage images, UploadCleanupService uploadCleanup) {
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
-        this.pictures = pictures;
+        this.images = images;
         this.uploadCleanup = uploadCleanup;
     }
 
@@ -38,7 +39,9 @@ public class UserService {
     public Map<String, Object> updateProfilePic(String stuId, String image) {
         User user = getUser(stuId);
         String previous = user.getProfilePic();
-        String link = image == null || image.isBlank() ? null : pictures.save(image);
+        // File names are random because /uploads is readable by anyone who knows the link.
+        String link = image == null || image.isBlank() ? null
+                : images.save(image, ImageStorage.Upload.PROFILE_PICTURE, UUID.randomUUID() + ".jpg");
         user.setProfilePic(link);
         try {
             userRepo.save(user);

@@ -81,7 +81,7 @@ class ProfilePictureTests {
         String first = storedLink(stuId);
         BufferedImage saved = ImageIO.read(fileFor(first).toFile());
         assertThat(saved.getWidth()).isEqualTo(256);
-        assertThat(saved.getHeight()).isBetween(170, 171);
+        assertThat(saved.getHeight()).isEqualTo(256);
         mvc.perform(get(first)).andExpect(status().isOk());
 
         send(stuId, png(40, 40)).andExpect(status().isOk());

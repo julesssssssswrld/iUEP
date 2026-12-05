@@ -29,8 +29,9 @@ public class UploadCleanupService {
 
     private static final Logger log = LoggerFactory.getLogger(UploadCleanupService.class);
 
-    private static final String ID_APP_FOLDER = "id-applications";
-    private static final List<String> FOLDERS = List.of(ID_APP_FOLDER, ProfilePictureStorage.FOLDER);
+    private static final String ID_APP_FOLDER = ImageStorage.Upload.ID_PHOTO.folder();
+    private static final String PROFILE_FOLDER = ImageStorage.Upload.PROFILE_PICTURE.folder();
+    private static final List<String> FOLDERS = List.of(ID_APP_FOLDER, PROFILE_FOLDER);
 
     private final IdApplicationRepository appRepo;
     private final UserRepository userRepo;
@@ -62,7 +63,7 @@ public class UploadCleanupService {
     public void cleanup() {
         // The DB stores links like: /uploads/<folder>/filename.jpg
         cleanFolder(ID_APP_FOLDER, link -> appRepo.existsByPhotoPathOrCorPath(link, link));
-        cleanFolder(ProfilePictureStorage.FOLDER, userRepo::existsByProfilePic);
+        cleanFolder(PROFILE_FOLDER, userRepo::existsByProfilePic);
     }
 
     private void cleanFolder(String folder, Predicate<String> isReferenced) {
