@@ -215,6 +215,123 @@ class FacultyAccessTests {
         assertThat(gradeRepo.countByStuId("990010")).isZero();
     }
 
+    /* ── Term grades ── */
+
+    private static Map<String, Object> term(String yearLevel, List<Map<String, String>> grades) {
+        return Map.of("yearLevel", yearLevel, "semester", "1st Semester", "academicYear", "2025-2026",
+                "grades", grades);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions saveTerm(String stuId, Object term) throws Exception {
+        return mvc.perform(put("/api/faculty/students/" + stuId + "/grades/term").with(faculty())
+                .contentType(MediaType.APPLICATION_JSON).content(body(term)));
+    }
+
+    @Test
+    void curriculumListsTermSubjectsForBsitOnly() throws Exception {
+        createStudent("990140");
+        mvc.perform(get("/api/faculty/students/990140/curriculum").with(faculty())
+                        .param("yearLevel", "3").param("semester", "1st Semester"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(7))
+                .andExpect(jsonPath("$[1].subjectCode").value("IM101"))
+                .andExpect(jsonPath("$[1].description").value("Fundamentals of Database"));
+
+        Map<String, Object> nursing = new java.util.HashMap<>(studentBody("990141"));
+        nursing.put("course", "BSN");
+        mvc.perform(post("/api/faculty/students").with(faculty())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(nursing)))
+                .andExpect(status().isCreated());
+        mvc.perform(get("/api/faculty/students/990141/curriculum").with(faculty())
+                        .param("yearLevel", "1").param("semester", "1st Semester"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void termGradesAreSavedTogether() throws Exception {
+        createStudent("990142");
+
+        saveTerm("990142", term("3", List.of(
+                Map.of("subjectCode", "IM101", "grade", "1.5"),
+                Map.of("subjectCode", "NET102", "grade", "2.00"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(2))
+                .andExpect(jsonPath("$.updated").value(0));
+
+        // One changed, one unchanged, one new
+        saveTerm("990142", term("3", List.of(
+                Map.of("subjectCode", "IM101", "grade", "1.00"),
+                Map.of("subjectCode", "NET102", "grade", "2.00"),
+                Map.of("subjectCode", "SIA101", "grade", "inc"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.created").value(1))
+                .andExpect(jsonPath("$.updated").value(1));
+
+        mvc.perform(get("/api/faculty/students/990142/grades").with(faculty()))
+                .andExpect(jsonPath("$.length()").value(3))
+                .andExpect(jsonPath("$[?(@.subjectCode == 'IM101')].grade").value("1.00"))
+                .andExpect(jsonPath("$[?(@.subjectCode == 'SIA101')].grade").value("INC"));
+    }
+
+    @Test
+    void termSaveWithABadRowSavesNothing() throws Exception {
+        createStudent("990143");
+
+        saveTerm("990143", term("3", List.of(
+                Map.of("subjectCode", "IM101", "grade", "1.5"),
+                Map.of("subjectCode", "NET102", "grade", "4.00"))))
+                .andExpect(status().isBadRequest());
+        saveTerm("990143", term("3", List.of(
+                Map.of("subjectCode", "IM101", "grade", "1.5"),
+                Map.of("subjectCode", "IM101", "grade", "2.00"))))
+                .andExpect(status().isBadRequest());
+        saveTerm("990143", term("3", List.of()))
+                .andExpect(status().isBadRequest());
+
+        assertThat(gradeRepo.countByStuId("990143")).isZero();
+    }
+
+    @Test
+    void termAboveTheStudentsYearIsRejected() throws Exception {
+        createStudent("990144"); // 3rd year
+
+        saveTerm("990144", term("4", List.of(Map.of("subjectCode", "CAP102", "grade", "1.5"))))
+                .andExpect(status().isBadRequest());
+
+        assertThat(gradeRepo.countByStuId("990144")).isZero();
+    }
+
+    /* ── Registered email ── */
+
+    @Test
+    void registeredStudentsEmailCannotBeReplaced() throws Exception {
+        createStudent("990145");
+        var student = userRepo.findByStuId("990145").orElseThrow();
+        student.setUsername("registered990145");
+        userRepo.save(student);
+
+        Map<String, Object> edit = new java.util.HashMap<>(studentBody("990145"));
+        edit.put("email", "someone.else@example.com");
+        mvc.perform(put("/api/faculty/students/990145").with(faculty())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").exists());
+
+        // The same address, or none, keeps it while other details change
+        edit.put("email", "test.student@example.com");
+        edit.put("section", "A");
+        mvc.perform(put("/api/faculty/students/990145").with(faculty())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
+                .andExpect(status().isOk());
+        edit.remove("email");
+        mvc.perform(put("/api/faculty/students/990145").with(faculty())
+                        .contentType(MediaType.APPLICATION_JSON).content(body(edit)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value("test.student@example.com"))
+                .andExpect(jsonPath("$.section").value("A"));
+    }
+
     /* ── Import ── */
 
     @Test

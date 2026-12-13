@@ -99,6 +99,17 @@ public class FacultyController {
         return ResponseEntity.status(201).body(facultyService.addGrade(stuId, body));
     }
 
+    @GetMapping("/students/{stuId}/curriculum")
+    public ResponseEntity<?> curriculum(@PathVariable String stuId, @RequestParam int yearLevel,
+                                        @RequestParam String semester) {
+        return ResponseEntity.ok(facultyService.listCurriculum(stuId, yearLevel, semester));
+    }
+
+    @PutMapping("/students/{stuId}/grades/term")
+    public ResponseEntity<?> saveTermGrades(@PathVariable String stuId, @RequestBody Map<String, Object> body) {
+        return ResponseEntity.ok(facultyService.saveTermGrades(stuId, body));
+    }
+
     @PutMapping("/grades/{id}")
     public ResponseEntity<?> updateGrade(@PathVariable Long id, @RequestBody Map<String, Object> body) {
         return ResponseEntity.ok(facultyService.updateGrade(id, body));

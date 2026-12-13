@@ -100,7 +100,13 @@ public class FacultyService {
         User u = findStudent(stuId);
         StudentInput in = validateStudent(body, false);
         String before = describe(u);
+        // A registered student's address was verified by the student and receives their reset codes
+        String verifiedEmail = u.getUsername() != null ? u.getEmail() : null;
+        if (verifiedEmail != null && in.email != null && !in.email.equalsIgnoreCase(verifiedEmail)) {
+            throw ApiException.badRequest("This student has registered, so their email can't be changed here.");
+        }
         apply(in, u);
+        if (verifiedEmail != null) u.setEmail(verifiedEmail);
         userRepo.save(u);
         audit.record("UPDATE_STUDENT", "student:" + stuId, "before: " + before + " | after: " + in.describe());
         return toStudentMap(u);
@@ -259,12 +265,70 @@ public class FacultyService {
     public List<Map<String, Object>> listSubjects() {
         return subjectRepo.findAll().stream()
                 .sorted(Comparator.comparing(Subject::getSubjectCode, String.CASE_INSENSITIVE_ORDER))
-                .map(s -> {
-                    Map<String, Object> m = new LinkedHashMap<>();
-                    m.put("subjectCode", s.getSubjectCode());
-                    m.put("description", s.getDescription());
-                    return m;
-                }).toList();
+                .map(this::toSubjectMap)
+                .toList();
+    }
+
+    /** The subjects a student takes in one term, in curriculum order. Empty for courses without a curriculum. */
+    public List<Map<String, Object>> listCurriculum(String stuId, int yearLevel, String semester) {
+        if (!"BSIT".equals(findStudent(stuId).getCourse())) return List.of();
+        return Curriculum.bsit(yearLevel, semester).stream()
+                .map(subjectRepo::findBySubjectCode)
+                .flatMap(Optional::stream)
+                .map(this::toSubjectMap)
+                .toList();
+    }
+
+    /**
+     * Saves the grades of one term together: new subjects are added and changed grades updated.
+     * Every row is checked before anything is written.
+     */
+    @Transactional
+    public Map<String, Object> saveTermGrades(String stuId, Map<String, ?> body) {
+        User student = findStudent(stuId);
+        if (body == null || !(body.get("grades") instanceof List<?> rows) || rows.isEmpty()) {
+            throw ApiException.badRequest("Choose at least one grade.");
+        }
+
+        List<GradeInput> inputs = new ArrayList<>();
+        Set<String> codes = new HashSet<>();
+        for (Object row : rows) {
+            Map<String, Object> merged = new HashMap<>(body);
+            if (row instanceof Map<?, ?> values) values.forEach((k, v) -> merged.put(String.valueOf(k), v));
+            GradeInput in = validateGrade(merged);
+            if (!codes.add(in.subject.getSubjectCode())) {
+                throw ApiException.badRequest(in.subject.getSubjectCode() + " is listed twice.");
+            }
+            inputs.add(in);
+        }
+        if (student.getYearLevel() != null && inputs.get(0).yearLevel > student.getYearLevel()) {
+            throw ApiException.badRequest("This student has not reached that year level.");
+        }
+
+        int created = 0;
+        int updated = 0;
+        List<String> changes = new ArrayList<>();
+        for (GradeInput in : inputs) {
+            StudentGrade g = gradeRepo.findByStuIdAndSubject_IdAndSemesterAndAcademicYear(
+                    stuId, in.subject.getId(), in.semester, in.academicYear).stream().findFirst().orElse(null);
+            if (g == null) {
+                g = new StudentGrade();
+                g.setStuId(stuId);
+                created++;
+                changes.add(in.describe());
+            } else if (!g.getGrade().equals(in.grade) || g.getYearLevel() != in.yearLevel) {
+                updated++;
+                changes.add(describe(g) + " -> " + in.describe());
+            } else {
+                continue;
+            }
+            apply(in, g);
+            gradeRepo.save(g);
+        }
+        if (!changes.isEmpty()) {
+            audit.record("SAVE_TERM_GRADES", "student:" + stuId, String.join("; ", changes));
+        }
+        return Map.of("created", created, "updated", updated);
     }
 
     // ══════════════════════════════════════════════
@@ -448,6 +512,13 @@ public class FacultyService {
         m.put("email", u.getEmail());
         m.put("registered", u.getUsername() != null);
         m.put("createdAt", u.getCreatedAt());
+        return m;
+    }
+
+    private Map<String, Object> toSubjectMap(Subject s) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("subjectCode", s.getSubjectCode());
+        m.put("description", s.getDescription());
         return m;
     }
 

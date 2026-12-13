@@ -2,6 +2,7 @@ package com.iuep.seed;
 
 import com.iuep.entity.*;
 import com.iuep.repository.*;
+import com.iuep.service.Curriculum;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
@@ -308,7 +309,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private List<String[]> getSubjects(String course, int year, String semester) {
-        if ("BSIT".equals(course)) return bsitCurriculum(year, semester);
+        if ("BSIT".equals(course)) return Curriculum.bsit(year, semester).stream().map(this::s).toList();
 
         List<String[]> subjects = new ArrayList<>();
         // GE subjects vary by year
@@ -338,24 +339,6 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private String[] s(String code) { return new String[]{code}; }
-
-    /** BS Information Technology curriculum (CMO No. 25, s. 2015 — SY 2022-2023), subject codes per year/semester. */
-    private List<String[]> bsitCurriculum(int year, String sem) {
-        String[] codes = switch (year * 10 + ("1st Semester".equals(sem) ? 1 : 2)) {
-            case 11 -> new String[]{"PE 1","Filipino 1","GE 1","GE 2","GE 3","IT101","NSTP111","CC101","CC102"};
-            case 12 -> new String[]{"PE 2","Filipino 2","GE 4","GE 6","GE 9","MS101","NSTP121","CC103","HCI101"};
-            case 21 -> new String[]{"PE 3","GE 5","ITP102","MS102","CC104","HCI102","PF101","PT101"};
-            case 22 -> new String[]{"PE 4","GE 7","GE 8","CC105","MMS101","NET101","SAD101","WS101"};
-            case 31 -> new String[]{"GE ELEC 1","IM101","IPT101","IT102","ITS101","NET102","SIA101"};
-            case 32 -> new String[]{"CAP101","GE ELEC 2","SP101","IAS101","IPT102","SIA102"};
-            case 41 -> new String[]{"CAP102","GE ELEC 3","CC106","IAS102","OS101","SA101"};
-            case 42 -> new String[]{"PRAC101"};
-            default -> new String[0];
-        };
-        List<String[]> list = new ArrayList<>();
-        for (String code : codes) list.add(s(code));
-        return list;
-    }
 
     private void addBsceSubjects(List<String[]> list, int year, String sem) {
         if ("1st Semester".equals(sem)) {
