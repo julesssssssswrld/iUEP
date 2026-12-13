@@ -5,8 +5,9 @@ cd /d "%~dp0"
 
 rem ===================================================================
 rem  iUEP Connect - stop script
-rem  Stops whatever is listening on the iUEP port (default 3000), plus
-rem  the "iUEP Backend" window that start.bat opened.
+rem  Stops whatever is listening on the iUEP port (default 3000), the
+rem  "iUEP Backend" and "iUEP Email" windows that start.bat opened, and
+rem  the Redis and RabbitMQ containers. Queued email is kept for next time.
 rem ===================================================================
 
 rem --- Honour a custom PORT from .env, same as start.bat
@@ -22,11 +23,16 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":%PORT% .*LISTENING"')
     taskkill /PID %%P /T /F >nul 2>&1
 )
 
-rem --- Close the launcher's backend window if it is still open. It is found by its command
-rem     line: with Windows Terminal the window title belongs to the terminal program, and
+rem --- Close the launcher's windows if they are still open. They are found by their command
+rem     lines: with Windows Terminal the window title belongs to the terminal program, and
 rem     ending that would close any other tabs it holds.
-set "IUEP_RUNNER=%~dp0scripts\run-backend.cmd"
-powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -and $_.CommandLine.Contains($env:IUEP_RUNNER) } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }" >nul 2>&1
+for %%S in (run-backend run-email) do (
+    set "IUEP_RUNNER=%~dp0scripts\%%S.cmd"
+    powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -and $_.CommandLine.Contains($env:IUEP_RUNNER) } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }" >nul 2>&1
+)
+
+docker info >nul 2>&1
+if not errorlevel 1 docker compose stop
 
 if defined FOUND (
     echo iUEP stopped.

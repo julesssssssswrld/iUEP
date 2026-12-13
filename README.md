@@ -1,6 +1,6 @@
 # iUEP Connect
 
-A university portal for students, the ID office and faculty. Spring Boot backend, MariaDB, and a plain HTML/CSS/JavaScript frontend served by the same app.
+A university portal for students, the ID office and faculty. Spring Boot backend, MariaDB, Redis, RabbitMQ, a separate email service, and a plain HTML/CSS/JavaScript frontend served by the backend.
 
 | Who | What they can do | Sign in at |
 | :--- | :--- | :--- |
@@ -10,10 +10,10 @@ A university portal for students, the ID office and faculty. Spring Boot backend
 
 ## Running it
 
-You need Java 21 or newer and MariaDB 10.4+ or MySQL 8.0+. On Windows, [XAMPP](https://www.apachefriends.org) covers the database.
+You need Java 21 or newer, MariaDB 10.4+ or MySQL 8.0+, and [Docker Desktop](https://www.docker.com/products/docker-desktop/). On Windows, [XAMPP](https://www.apachefriends.org) covers the database.
 
-1. Start the database server (XAMPP Control Panel, then **MySQL**).
-2. Double-click `start.bat`. The first run downloads Maven and the dependencies.
+1. Start the database server (XAMPP Control Panel, then **MySQL**) and Docker Desktop.
+2. Double-click `start.bat`. The first run downloads Maven, the dependencies and two container images.
 3. The site opens at <http://localhost:3000>. Run `stop.bat` to shut it down.
 
 The session cookie is marked `Secure`, so signing in works on `localhost` or over HTTPS, not from another device using this computer's IP address over plain HTTP.
@@ -49,6 +49,23 @@ Signup limits:
 - A code stops working after five wrong guesses, and an email address can be sent five codes per 15 minutes.
 - Restarting the server clears signups in progress and the birthday lockouts.
 
+## How the parts fit
+
+```
+iUEP app ──event──> RabbitMQ ──> email service ──> SMTP
+   │                    └─ failed or expired ─> dead letter queue
+   ├──> Redis (cache)
+   └──> MariaDB
+```
+
+- The app publishes an event when someone asks for a verification code and when the ID office changes an application's status. `email-service/` turns each event into an email.
+- A failed email is tried three times, then moved to the queue `iuep.email.dead`. A code that expires while waiting goes there too.
+- Posts and courses are cached in Redis for 10 minutes. The posts cache is cleared when the scraper saves a post.
+- The RabbitMQ page at <http://localhost:15672> shows the queues and the dead letters. Sign in with `iuep` / `iuep-dev`.
+- Redis and RabbitMQ accept connections from this computer only.
+
+Logs are written to `logs/`, with email addresses masked.
+
 ## Configuration
 
 Everything is optional. Copy `.env.example` to `.env` next to `start.bat` and fill in what you need. `.env` is git-ignored.
@@ -57,11 +74,12 @@ Everything is optional. Copy `.env.example` to `.env` next to `start.bat` and fi
 | :--- | :--- |
 | `APIFY_TOKEN` | Fetches Facebook posts through Apify |
 | `SMTP_USERNAME`, `SMTP_PASSWORD` | Sends verification codes. For Gmail, use an [App Password](https://myaccount.google.com/apppasswords) |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | RabbitMQ login, default `iuep` / `iuep-dev`. Set when RabbitMQ first starts; to change it later run `docker compose down -v`, which also drops queued email |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Another mail server (default `smtp.gmail.com`, port 587). For SSL on 465, also set `SMTP_SSL=true` and `SMTP_STARTTLS=false` |
 | `PORT` | Default `3000` |
 | `JWT_SECRET` | Signs login sessions. The built-in default is public, so set your own outside a local demo |
 
-Without working SMTP settings no email arrives, and the verification code is printed in the **iUEP Backend** window instead.
+Without SMTP settings no email is sent, and the verification code is printed in the **iUEP Email** window instead. With settings that do not work, the email ends up in the dead letter queue and no code is shown.
 
 ### Facebook posts
 
@@ -104,22 +122,38 @@ To repair it, stop MySQL and back up `C:\xampp\mysql\data` first. Then run `aria
 
 ## Development
 
-`start.bat` is what loads `.env`. When running Maven yourself, set any variables you need in the shell first.
+`start.bat` is what loads `.env`. When running Maven yourself, set any variables you need in the shell first, and start the containers:
+
+```powershell
+docker compose up -d
+```
 
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-Tests need the database server running. They create the `iuep_test` and `iuep_upgrade_test` databases and drop them afterwards. If the `iuep` user was set up before `iuep_upgrade_test` existed, run the setup command above once to grant it.
+```powershell
+cd backend
+.\mvnw.cmd -f ..\email-service\pom.xml spring-boot:run
+```
+
+Tests need the database server and the containers running. They use their own queues and Redis database. They create the `iuep_test` and `iuep_upgrade_test` databases and drop them afterwards. If the `iuep` user was set up before `iuep_upgrade_test` existed, run the setup command above once to grant it.
 
 ```powershell
 cd backend
 .\mvnw.cmd test
 ```
 
+```powershell
+cd backend
+.\mvnw.cmd -f ..\email-service\pom.xml test
+```
+
 | Path | Contents |
 | :--- | :--- |
 | `backend/src/main/java/com/iuep` | API, security, scraper, seed data |
 | `backend/src/main/resources/static` | Pages, styles and scripts |
-| `scripts` | Database setup and the backend launcher |
+| `email-service` | Sends the email the app queues |
+| `docker-compose.yml` | Redis and RabbitMQ |
+| `scripts` | Database setup and the launchers |

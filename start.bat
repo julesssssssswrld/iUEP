@@ -5,12 +5,13 @@ cd /d "%~dp0"
 
 rem ===================================================================
 rem  iUEP Connect - start script
-rem  Checks that the database server (MariaDB/MySQL, e.g. from XAMPP) is
-rem  running - start it yourself first - creates the iUEP database and user
-rem  if they are missing, then launches the Spring Boot backend (which creates
-rem  the tables and also serves the frontend) in its own window, waits until it
-rem  is healthy, then opens the site.
-rem  Nothing is launched if the database is not ready. See "Database" in README.md.
+rem  Checks that the database server (MariaDB/MySQL, e.g. from XAMPP) and Docker
+rem  Desktop are running - start both yourself first - creates the iUEP database
+rem  and user if they are missing, starts the Redis and RabbitMQ containers, then
+rem  launches the Spring Boot backend (which creates the tables and also serves
+rem  the frontend) and the email service, each in its own window. The site opens
+rem  once both are ready.
+rem  Nothing is launched if the database or Docker is not ready. See README.md.
 rem
 rem  Optional secrets live in a git-ignored ".env" file in this folder:
 rem      APIFY_TOKEN=your_apify_token     (needed for the FB scraper)
@@ -21,6 +22,7 @@ rem      JWT_SECRET=your_long_secret
 rem      PORT=3000
 rem      DB_HOST / DB_PORT / DB_NAME / DB_USER / DB_PASSWORD (optional)
 rem      DB_ADMIN_USER / DB_ADMIN_PASSWORD (optional, default root with no password)
+rem      RABBITMQ_USER / RABBITMQ_PASSWORD (optional)
 rem ===================================================================
 
 rem --- Load .env (KEY=VALUE per line, lines starting with # are ignored)
@@ -71,6 +73,23 @@ if errorlevel 1 (
 )
 echo.
 
+rem --- Redis (cache) and RabbitMQ (queues) run in Docker
+docker info >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Docker is not running. Start Docker Desktop, then try again.
+    pause
+    exit /b 1
+)
+echo Starting Redis and RabbitMQ...
+docker compose up -d --wait
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Redis and RabbitMQ did not start, so iUEP was NOT started.
+    pause
+    exit /b 1
+)
+echo.
+
 echo Starting backend in a new window ^(first run downloads Maven + dependencies, so it may take a while^)...
 
 set "IUEP_FAIL_FLAG=%TEMP%\iuep-backend-%PORT%.failed"
@@ -90,6 +109,28 @@ if errorlevel 2 (
 if errorlevel 1 (
     echo.
     echo [WARN] Server did not respond within 5 minutes. Check the "iUEP Backend" window for errors.
+    pause
+    exit /b 1
+)
+
+rem --- Started after the backend, so two Maven runs never download at the same time
+echo Starting the email service in a new window...
+set "IUEP_EMAIL_FAIL_FLAG=%TEMP%\iuep-email-%PORT%.failed"
+if exist "%IUEP_EMAIL_FAIL_FLAG%" del "%IUEP_EMAIL_FAIL_FLAG%"
+start "iUEP Email" cmd /c ""%~dp0scripts\run-email.cmd""
+
+rem The service is ready once it is reading its queue
+powershell -NoProfile -Command "$end=(Get-Date).AddMinutes(5); while((Get-Date) -lt $end){ if(Test-Path -LiteralPath $env:IUEP_EMAIL_FAIL_FLAG){ exit 2 }; if(docker compose exec -T rabbitmq rabbitmqctl -q list_queues name consumers 2>$null | Select-String '^iuep\.email\s+[1-9]'){ exit 0 }; Start-Sleep 1 }; exit 1"
+if errorlevel 2 (
+    echo.
+    echo [ERROR] The email service refused to start. See the error in the "iUEP Email" window.
+    del "%IUEP_EMAIL_FAIL_FLAG%"
+    pause
+    exit /b 1
+)
+if errorlevel 1 (
+    echo.
+    echo [WARN] The email service did not start within 5 minutes. Check the "iUEP Email" window.
     pause
     exit /b 1
 )
