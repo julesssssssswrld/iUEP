@@ -5,10 +5,10 @@ cd /d "%~dp0"
 
 rem ===================================================================
 rem  iUEP Connect - start script
-rem  Checks that the database server (MariaDB/MySQL, e.g. from XAMPP) and Docker
-rem  Desktop are running - start both yourself first - creates the iUEP database
-rem  and user if they are missing, starts the Redis and RabbitMQ containers, then
-rem  launches the Spring Boot backend (which creates the tables and also serves
+rem  Checks that the database server (MariaDB/MySQL, e.g. from XAMPP) is running -
+rem  start it yourself first - creates the iUEP database and user if they are
+rem  missing, opens Docker Desktop if it is not running, starts the Redis and
+rem  RabbitMQ containers, then launches the Spring Boot backend (which creates the tables and also serves
 rem  the frontend) and the email service, each in its own window. The site opens
 rem  once both are ready.
 rem  Nothing is launched if the database or Docker is not ready, and the backend is
@@ -79,9 +79,21 @@ if errorlevel 1 (
 echo.
 
 rem --- Redis (cache) and RabbitMQ (queues) run in Docker
+where docker >nul 2>&1
+if errorlevel 1 (
+    echo [ERROR] Docker was not found. Install Docker Desktop and try again.
+    pause
+    exit /b 1
+)
 docker info >nul 2>&1
 if errorlevel 1 (
-    echo [ERROR] Docker is not running. Start Docker Desktop, then try again.
+    echo Opening Docker Desktop. This can take a minute or two...
+    docker desktop start --timeout 300
+)
+docker info >nul 2>&1
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Docker Desktop did not start. Open it yourself, finish anything it asks, then try again.
     pause
     exit /b 1
 )

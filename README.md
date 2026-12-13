@@ -12,7 +12,7 @@ A university portal for students, the ID office and faculty. Spring Boot backend
 
 You need Java 21 or newer, MariaDB 10.4+ or MySQL 8.0+, and [Docker Desktop](https://www.docker.com/products/docker-desktop/). On Windows, [XAMPP](https://www.apachefriends.org) covers the database.
 
-1. Start the database server (XAMPP Control Panel, then **MySQL**) and Docker Desktop.
+1. Start the database server (XAMPP Control Panel, then **MySQL**). `start.bat` opens Docker Desktop itself; open it once by hand after installing to finish its setup.
 2. Double-click `start.bat`. The first run downloads Maven, the dependencies and two container images.
 3. The site opens at <http://localhost:3000>. Run `stop.bat` to shut it down.
 
