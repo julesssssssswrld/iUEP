@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-title iUEP Stop
+if /i not "%~1"=="backend" title iUEP Stop
 cd /d "%~dp0"
 
 rem ===================================================================
@@ -8,6 +8,9 @@ rem  iUEP Connect - stop script
 rem  Stops whatever is listening on the iUEP port (default 3000), the
 rem  "iUEP Backend" and "iUEP Email" windows that start.bat opened, and
 rem  the Redis and RabbitMQ containers. Queued email is kept for next time.
+rem
+rem  "stop.bat backend" stops only the backend. start.bat uses it when the
+rem  email service fails, so that service's window stays open with the error.
 rem ===================================================================
 
 rem --- Honour a custom PORT from .env, same as start.bat
@@ -26,10 +29,14 @@ for /f "tokens=5" %%P in ('netstat -ano ^| findstr /R /C:":%PORT% .*LISTENING"')
 rem --- Close the launcher's windows if they are still open. They are found by their command
 rem     lines: with Windows Terminal the window title belongs to the terminal program, and
 rem     ending that would close any other tabs it holds.
-for %%S in (run-backend run-email) do (
+set "WINDOWS=run-backend run-email"
+if /i "%~1"=="backend" set "WINDOWS=run-backend"
+for %%S in (%WINDOWS%) do (
     set "IUEP_RUNNER=%~dp0scripts\%%S.cmd"
     powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -and $_.CommandLine.Contains($env:IUEP_RUNNER) } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }" >nul 2>&1
 )
+
+if /i "%~1"=="backend" exit /b 0
 
 rem Stopping needs no settings, so a line in .env that Docker Compose dislikes must not block it
 set "COMPOSE_DISABLE_ENV_FILE=1"

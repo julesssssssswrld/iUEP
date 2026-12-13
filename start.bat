@@ -11,7 +11,8 @@ rem  and user if they are missing, starts the Redis and RabbitMQ containers, the
 rem  launches the Spring Boot backend (which creates the tables and also serves
 rem  the frontend) and the email service, each in its own window. The site opens
 rem  once both are ready.
-rem  Nothing is launched if the database or Docker is not ready. See README.md.
+rem  Nothing is launched if the database or Docker is not ready, and the backend is
+rem  stopped again if the email service does not come up. See README.md.
 rem
 rem  Optional secrets live in a git-ignored ".env" file in this folder:
 rem      APIFY_TOKEN=your_apify_token     (needed for the FB scraper)
@@ -129,12 +130,16 @@ if errorlevel 2 (
     echo.
     echo [ERROR] The email service refused to start. See the error in the "iUEP Email" window.
     del "%IUEP_EMAIL_FAIL_FLAG%"
+    call "%~dp0stop.bat" backend
+    echo         The backend was stopped, so iUEP is NOT running. Run stop.bat before trying again.
     pause
     exit /b 1
 )
 if errorlevel 1 (
     echo.
-    echo [WARN] The email service did not start within 5 minutes. Check the "iUEP Email" window.
+    echo [ERROR] The email service did not start within 5 minutes. Check the "iUEP Email" window.
+    call "%~dp0stop.bat" backend
+    echo         The backend was stopped, so iUEP is NOT running. Run stop.bat before trying again.
     pause
     exit /b 1
 )

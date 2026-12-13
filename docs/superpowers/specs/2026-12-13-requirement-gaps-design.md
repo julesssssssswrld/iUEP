@@ -127,7 +127,7 @@ Applies to both programs.
 
 ### Start and stop
 
-`start.bat` checks that Docker is running, starts the containers and waits for them to be healthy, then starts the backend and the email service. It refuses to start if Docker or the database is not ready, and reports success only once the email service is reading its queue. `stop.bat` closes both apps and stops the containers.
+`start.bat` checks that Docker is running, starts the containers and waits for them to be healthy, then starts the backend and the email service. It refuses to start if Docker or the database is not ready, and reports success only once the email service is reading its queue. If the email service does not come up, the backend is stopped again. `stop.bat` closes both apps and stops the containers.
 
 ### Tests
 
