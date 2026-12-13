@@ -2,9 +2,11 @@ package com.iuep.service;
 
 import com.iuep.entity.OtpCode;
 import com.iuep.exception.GlobalExceptionHandler.ApiException;
+import com.iuep.messaging.EventPublisher;
 import com.iuep.repository.OtpCodeRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,7 +24,7 @@ public class OtpService {
 
     private static final Logger log = LoggerFactory.getLogger(OtpService.class);
     private final OtpCodeRepository otpRepo;
-    private final EmailDispatchService emailDispatch;
+    private final EventPublisher events;
     private final SecureRandom random = new SecureRandom();
 
     private static final Set<String> PURPOSES = Set.of("signup", "password_reset", "password_change");
@@ -37,9 +39,9 @@ public class OtpService {
     private int expirationMinutes;
 
 
-    public OtpService(OtpCodeRepository otpRepo, EmailDispatchService emailDispatch) {
+    public OtpService(OtpCodeRepository otpRepo, EventPublisher events) {
         this.otpRepo = otpRepo;
-        this.emailDispatch = emailDispatch;
+        this.events = events;
     }
 
     /** Generates a 6-digit OTP and sends it via email. Synchronized so the per-email limit holds. */
@@ -74,9 +76,14 @@ public class OtpService {
         otp.setExpiresAt(LocalDateTime.now().plusMinutes(expirationMinutes));
         otpRepo.save(otp);
 
-        // Fire-and-forget: email is sent on a background thread via SMTP
-        // so the HTTP response returns immediately after the OTP is persisted.
-        emailDispatch.sendOtpEmail(null, email, code, expirationMinutes);
+        // Queued for the email service, so the response does not wait for the mail server
+        try {
+            events.otpRequested(email, code, purpose, expirationMinutes);
+        } catch (AmqpException e) {
+            log.error("[OTP] Could not queue the code email", e);
+            throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "We couldn't send the code right now. Please try again in a moment.");
+        }
 
         return Map.of("success", true, "message", "Verification code sent.");
     }

@@ -3,9 +3,14 @@ package com.iuep.service;
 import com.iuep.entity.Admin;
 import com.iuep.entity.IdApplication;
 import com.iuep.exception.GlobalExceptionHandler.ApiException;
+import com.iuep.logging.Mask;
+import com.iuep.messaging.EventPublisher;
 import com.iuep.repository.AdminRepository;
 import com.iuep.repository.IdApplicationRepository;
 import com.iuep.repository.UserRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.amqp.AmqpException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -14,22 +19,27 @@ import java.util.*;
 @Service
 public class AdminService {
 
+    private static final Logger log = LoggerFactory.getLogger(AdminService.class);
+
     private final AdminRepository adminRepo;
     private final IdApplicationRepository appRepo;
     private final UserRepository userRepo;
     private final PasswordEncoder passwordEncoder;
     private final NotificationService notificationService;
     private final IdApplicationMapper appMapper;
+    private final EventPublisher events;
 
     public AdminService(AdminRepository adminRepo, IdApplicationRepository appRepo,
                         UserRepository userRepo, PasswordEncoder passwordEncoder,
-                        NotificationService notificationService, IdApplicationMapper appMapper) {
+                        NotificationService notificationService, IdApplicationMapper appMapper,
+                        EventPublisher events) {
         this.adminRepo = adminRepo;
         this.appRepo = appRepo;
         this.userRepo = userRepo;
         this.passwordEncoder = passwordEncoder;
         this.notificationService = notificationService;
         this.appMapper = appMapper;
+        this.events = events;
     }
 
     // ── Application Management ──
@@ -68,6 +78,7 @@ public class AdminService {
         IdApplication app = appRepo.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Application not found"));
 
+        boolean changed = !status.equals(app.getStatus());
         app.setStatus(status);
         app.setRejectionReason(rejectionReason);
         app.setUpdatedBy("admin");
@@ -76,8 +87,22 @@ public class AdminService {
         // Send WebSocket notifications
         notificationService.notifyStatusUpdate(app.getStudentId(), status);
         notificationService.notifyAdmins("status_update", Map.of("studentId", app.getStudentId(), "status", status));
+        if (changed) emailStudent(app.getStudentId(), status, rejectionReason);
 
         return appMapper.toMap(app);
+    }
+
+    /** The change is already saved, so a queue that cannot be reached only costs the email. */
+    private void emailStudent(String studentId, String status, String reason) {
+        userRepo.findByStuId(studentId)
+                .filter(student -> student.getEmail() != null && !student.getEmail().isBlank())
+                .ifPresent(student -> {
+                    try {
+                        events.idStatusChanged(student.getEmail(), student.getFirstName(), status, reason);
+                    } catch (AmqpException e) {
+                        log.error("Could not queue the status email for student {}", Mask.ids(studentId), e);
+                    }
+                });
     }
 
     public Map<String, Object> getStats() {

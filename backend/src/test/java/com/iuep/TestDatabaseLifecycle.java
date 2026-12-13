@@ -1,16 +1,21 @@
 package com.iuep;
 
+import com.rabbitmq.client.Channel;
+import com.rabbitmq.client.ConnectionFactory;
 import org.junit.platform.launcher.LauncherSession;
 import org.junit.platform.launcher.LauncherSessionListener;
 
+import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.Objects;
+import java.util.concurrent.TimeoutException;
 
 /**
- * Creates the *_test database before the first test and drops the test databases after the last one.
+ * Creates the *_test database before the first test and drops the test databases after the last one,
+ * and removes the test queues at both ends so no run sees another's messages.
  * JUnit finds this class through META-INF/services.
  */
 public class TestDatabaseLifecycle implements LauncherSessionListener {
@@ -22,12 +27,32 @@ public class TestDatabaseLifecycle implements LauncherSessionListener {
     @Override
     public void launcherSessionOpened(LauncherSession session) {
         recreate(DATABASE);
+        deleteTestQueues();
     }
 
     @Override
     public void launcherSessionClosed(LauncherSession session) {
         execute("DROP DATABASE IF EXISTS `" + DATABASE + "`",
                 "DROP DATABASE IF EXISTS `" + UPGRADE_DATABASE + "`");
+        deleteTestQueues();
+    }
+
+    private static void deleteTestQueues() {
+        ConnectionFactory factory = new ConnectionFactory();
+        factory.setHost(env("RABBITMQ_HOST", "127.0.0.1"));
+        factory.setPort(Integer.parseInt(env("RABBITMQ_PORT", "5672")));
+        factory.setUsername(env("RABBITMQ_USER", "iuep"));
+        factory.setPassword(env("RABBITMQ_PASSWORD", "iuep-dev"));
+        try (com.rabbitmq.client.Connection connection = factory.newConnection();
+             Channel channel = connection.createChannel()) {
+            channel.queueDelete("test.iuep.email");
+            channel.queueDelete("test.iuep.email.dead");
+            channel.exchangeDelete("test.iuep.events");
+            channel.exchangeDelete("test.iuep.events.dead");
+        } catch (IOException | TimeoutException e) {
+            throw new IllegalStateException(
+                    "Cannot reach RabbitMQ. Start Docker Desktop and run: docker compose up -d", e);
+        }
     }
 
     /** Dropping first clears anything left by a run that was killed. */
