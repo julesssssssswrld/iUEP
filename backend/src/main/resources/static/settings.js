@@ -63,6 +63,20 @@ function hideInlineMsg(el) {
 }
 
 /* ──────────────────────────────────────────────
+ *  Unsaved Changes
+ * ────────────────────────────────────────────── */
+
+/** Enables Save Changes only while the username or picture differs from what is saved. */
+function updateSaveButton() {
+    const user = getSessionUser();
+    const usernameChanged = !!user && settingsDOM.username.value.trim() !== (user.username || '');
+    // Removing a picture that was never there changes nothing
+    const pictureChanged = !!user && _pendingProfilePic !== undefined
+        && (_pendingProfilePic !== null || !!user.profile_pic);
+    settingsDOM.saveBtn.disabled = !usernameChanged && !pictureChanged;
+}
+
+/* ──────────────────────────────────────────────
  *  Load Settings
  * ────────────────────────────────────────────── */
 
@@ -108,6 +122,8 @@ async function loadSettings() {
     if (!settingsDOM.profileImg.src || settingsDOM.profileImg.src.endsWith('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7')) {
         settingsDOM.profileImg.src = currentUser?.profile_pic || PLACEHOLDER_IMG;
     }
+
+    updateSaveButton();
 
     // Dark mode toggle
     const theme = localStorage.getItem('theme') || 'light';
@@ -178,6 +194,7 @@ async function handleProfileCropUse() {
 
     settingsDOM.profileImg.src = picture;
     _pendingProfilePic = picture;
+    updateSaveButton();
     settingsDOM.cropPopover.hidePopover();
 }
 
@@ -192,6 +209,7 @@ function handleProfileRemove() {
     settingsDOM.profileImg.src = PLACEHOLDER_IMG;
     settingsDOM.fileInput.value = '';
     _pendingProfilePic = null;
+    updateSaveButton();
 }
 
 /* ──────────────────────────────────────────────
@@ -267,8 +285,8 @@ async function saveSettings() {
     } catch (err) {
         alert(err.message || 'Failed to save settings.');
     } finally {
-        settingsDOM.saveBtn.disabled = false;
         settingsDOM.saveBtn.textContent = 'Save Changes';
+        updateSaveButton();
     }
 }
 
@@ -404,6 +422,7 @@ function initSettings() {
     settingsDOM.removeBtn.addEventListener('click', handleProfileRemove);
     settingsDOM.darkModeToggle.addEventListener('change', handleDarkModeToggle);
     settingsDOM.saveBtn.addEventListener('click', saveSettings);
+    settingsDOM.username.addEventListener('input', updateSaveButton);
 
     // Password change events
     settingsDOM.pwSendCodeBtn.addEventListener('click', handleSendCode);
