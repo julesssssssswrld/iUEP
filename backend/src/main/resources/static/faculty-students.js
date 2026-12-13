@@ -107,6 +107,7 @@ const FacultyStudents = (() => {
         Staff.clearMsg($('student-form-message'));
         $('student-form-title').textContent = student ? 'Edit Student' : 'Add Student';
         $('f-stuId').disabled = !!student;
+        $('f-email').disabled = !!student?.registered;
 
         if (student) {
             ['stuId', 'firstName', 'middleName', 'lastName', 'course', 'yearLevel', 'section', 'birthday', 'email']

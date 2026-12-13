@@ -26,13 +26,22 @@
             <!-- Profile -->
             <div class="content-box admin-form-card" id="profile-card">
                 <h2 class="admin-form-card-title">Profile</h2>
+                <h3 class="card-group-title">Sign-up</h3>
                 <dl class="profile-grid">
                     <div><dt>Student ID</dt><dd id="p-stuId">—</dd></div>
-                    <div><dt>Course</dt><dd id="p-course">—</dd></div>
-                    <div><dt>Year &amp; Section</dt><dd id="p-yearSection">—</dd></div>
                     <div><dt>Birthday</dt><dd id="p-birthday">—</dd></div>
+                </dl>
+                <h3 class="card-group-title">University ID</h3>
+                <dl class="profile-grid">
+                    <div><dt>Name as printed</dt><dd id="p-printedName">—</dd></div>
+                    <div><dt>Course</dt><dd id="p-course">—</dd></div>
+                    <div><dt>College</dt><dd id="p-college">—</dd></div>
+                    <div><dt>Year &amp; Section</dt><dd id="p-yearSection">—</dd></div>
+                </dl>
+                <h3 class="card-group-title">Portal account</h3>
+                <dl class="profile-grid">
                     <div><dt>Email</dt><dd id="p-email">—</dd></div>
-                    <div><dt>Portal account</dt><dd id="p-registered">—</dd></div>
+                    <div><dt>Status</dt><dd id="p-registered">—</dd></div>
                 </dl>
             </div>
 
@@ -40,13 +49,58 @@
             <div class="content-box admin-form-card">
                 <div class="history-header-row">
                     <h2 class="admin-form-card-title" style="margin-bottom:0;">Grades</h2>
-                    <button type="button" class="btn-primary" id="add-grade-btn">
-                        <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
-                        Add Grade
-                    </button>
+                    <div class="admin-form-row">
+                        <button type="button" class="btn-primary" id="add-grade-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+                            Add Grade
+                        </button>
+                        <button type="button" class="btn-primary hidden" id="term-grades-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" height="20px" viewBox="0 -960 960 960" width="20px" fill="currentColor"><path d="M440-440H200v-80h240v-240h80v240h240v80H520v240h-80v-240Z"/></svg>
+                            Add Term Grades
+                        </button>
+                    </div>
                 </div>
                 <div id="grades-container"></div>
                 <p id="grades-empty" class="sub-text empty-state hidden">No grades recorded yet.</p>
+            </div>
+
+            <!-- Term grades popover -->
+            <div id="term-popover" class="id-form-popover popover-wide" popover="manual">
+                <div class="popover-header">
+                    <h2>Add Term Grades</h2>
+                    <button type="button" class="btn-icon" data-close-popover aria-label="Close">
+                        <svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="var(--text-primary)"><path d="m256-200-56-56 224-224-224-224 56-56 224 224 224-224 56 56-224 224 224 224-56 56-224-224-224 224Z"/></svg>
+                    </button>
+                </div>
+                <form class="id-form-body" id="term-form" autocomplete="off" novalidate>
+                    <div class="form-grid">
+                        <div class="admin-form-group">
+                            <label for="t-yearLevel">Year level <span class="required">*</span></label>
+                            <select id="t-yearLevel" name="yearLevel" class="admin-input" required></select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="t-semester">Semester <span class="required">*</span></label>
+                            <select id="t-semester" name="semester" class="admin-input" required>
+                                <option value="1st Semester">1st Semester</option>
+                                <option value="2nd Semester">2nd Semester</option>
+                            </select>
+                        </div>
+                        <div class="admin-form-group">
+                            <label for="t-academicYear">Academic year <span class="required">*</span></label>
+                            <input id="t-academicYear" name="academicYear" class="admin-input" placeholder="2025-2026" maxlength="9" required>
+                        </div>
+                    </div>
+                    <table class="staff-table">
+                        <thead><tr><th>Code</th><th>Description</th><th>Grade</th></tr></thead>
+                        <tbody id="term-rows"></tbody>
+                    </table>
+                    <p id="term-empty" class="sub-text empty-state hidden">No subjects for this term.</p>
+                    <p id="term-message" class="admin-inline-message" role="alert"></p>
+                    <div class="admin-action-row">
+                        <button type="button" class="btn-secondary" data-close-popover>Cancel</button>
+                        <button type="submit" class="btn-primary" id="term-submit">Save grades</button>
+                    </div>
+                </form>
             </div>
 
             <!-- Grade popover -->

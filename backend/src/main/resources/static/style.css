@@ -2776,7 +2776,8 @@ input:checked+.slider::before {
     margin-bottom: 0;
 }
 
-.history-header-row .btn-primary {
+.history-header-row .btn-primary,
+.history-header-row .btn-secondary {
     display: flex;
     align-items: center;
     gap: var(--space-sm);
@@ -3116,7 +3117,7 @@ input:checked+.slider::before {
     overflow-wrap: anywhere;
 }
 
-.grade-group-title {
+.card-group-title {
     font-size: var(--font-body);
     font-weight: 700;
     color: var(--uep-blue);
@@ -3142,6 +3143,14 @@ input:checked+.slider::before {
 @media (max-width: 768px) {
     .staff-table .hide-mobile {
         display: none;
+    }
+
+    /* Keeps the grade column on screen */
+    #term-form .staff-table th,
+    #term-form .staff-table td,
+    #grades-container .staff-table th,
+    #grades-container .staff-table td {
+        padding-inline: var(--space-xs);
     }
 }
 
