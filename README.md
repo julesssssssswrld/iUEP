@@ -122,7 +122,7 @@ To repair it, stop MySQL and back up `C:\xampp\mysql\data` first. Then run `aria
 
 ## Development
 
-`start.bat` is what loads `.env`. When running Maven yourself, set any variables you need in the shell first, and start the containers:
+`start.bat` is what loads `.env`. When running Maven yourself, set any variables you need in the shell first, and start the containers. Docker Compose reads `.env` too, with stricter rules; if it rejects a line, use `docker compose --env-file NUL up -d`.
 
 ```powershell
 docker compose up -d

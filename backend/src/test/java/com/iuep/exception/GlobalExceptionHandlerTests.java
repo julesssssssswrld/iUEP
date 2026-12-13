@@ -7,10 +7,13 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+
+import java.sql.SQLException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
@@ -55,6 +58,16 @@ class GlobalExceptionHandlerTests {
     void anUnknownAddressIsNotFound() throws Exception {
         mvc.perform(from("errors-4", get("/api/nothing-here")).with(user("1").roles("ADMIN")))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.error").value("Not found."));
+    }
+
+    @Test
+    void aRefusedWriteIsLoggedWithoutTheStudentId(CapturedOutput output) {
+        var refused = new DataIntegrityViolationException("refused",
+                new SQLException("Duplicate entry '240475' for key 'PRIMARY'"));
+
+        new GlobalExceptionHandler().handleConflict(refused);
+
+        assertThat(output).contains("The database refused a write", "2404**").doesNotContain("240475");
     }
 
     @Test

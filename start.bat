@@ -31,6 +31,10 @@ if exist ".env" (
 )
 if not defined PORT set "PORT=3000"
 
+rem The values above are already in the environment. Docker Compose would read .env again
+rem with its own rules and refuse lines that are fine here.
+set "COMPOSE_DISABLE_ENV_FILE=1"
+
 rem --- Java check
 where java >nul 2>&1
 if errorlevel 1 (

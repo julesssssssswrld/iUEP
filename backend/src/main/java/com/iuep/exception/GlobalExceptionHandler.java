@@ -38,7 +38,7 @@ public class GlobalExceptionHandler {
     /** A database rule refused the write, e.g. another request saved the same unique value first. */
     @ExceptionHandler(DataIntegrityViolationException.class)
     public ResponseEntity<Map<String, String>> handleConflict(DataIntegrityViolationException ex) {
-        log.warn("The database refused a write: {}", ex.getMostSpecificCause().getMessage());
+        log.warn("The database refused a write: {}", Mask.ids(ex.getMostSpecificCause().getMessage()));
         return ResponseEntity.status(HttpStatus.CONFLICT)
                 .body(Map.of("error", "This conflicts with data already saved. Reload and try again."));
     }

@@ -31,6 +31,8 @@ for %%S in (run-backend run-email) do (
     powershell -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'cmd.exe' -and $_.CommandLine -and $_.CommandLine.Contains($env:IUEP_RUNNER) } | ForEach-Object { taskkill /PID $_.ProcessId /T /F }" >nul 2>&1
 )
 
+rem Stopping needs no settings, so a line in .env that Docker Compose dislikes must not block it
+set "COMPOSE_DISABLE_ENV_FILE=1"
 docker info >nul 2>&1
 if not errorlevel 1 docker compose stop
 

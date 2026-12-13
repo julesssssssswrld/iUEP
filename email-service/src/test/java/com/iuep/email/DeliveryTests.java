@@ -24,6 +24,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.after;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
@@ -60,10 +62,16 @@ class DeliveryTests {
     }
 
     private String publishCode(String to) {
+        return publishCode(to, null);
+    }
+
+    /** @param expiresAfterMillis how long the message may wait in the queue, or null for no limit */
+    private String publishCode(String to, String expiresAfterMillis) {
         String eventId = UUID.randomUUID().toString();
         rabbit.convertAndSend(EXCHANGE, "otp.requested", Map.of("eventId", eventId, "to", to,
                 "code", "482913", "purpose", "signup", "expiresInMinutes", 10), message -> {
             message.getMessageProperties().setMessageId(eventId);
+            message.getMessageProperties().setExpiration(expiresAfterMillis);
             return message;
         });
         return eventId;
@@ -78,6 +86,20 @@ class DeliveryTests {
         assertThat(sent.getValue().getAllRecipients()[0]).hasToString("student@example.com");
         assertThat(sent.getValue().getSubject()).isEqualTo("iUEP Verification Code");
         assertThat((String) sent.getValue().getContent()).contains("482913");
+    }
+
+    @Test
+    void aCodeThatExpiresWhileItWaitsIsNotSent() {
+        doAnswer(call -> {
+            Thread.sleep(1500); // a slow mail server
+            return null;
+        }).when(sender).send(any(MimeMessage.class));
+
+        publishCode("first@example.com");
+        publishCode("second@example.com", "300");
+
+        assertThat(rabbit.receive(DEAD, 5000)).isNotNull();
+        verify(sender, after(2000).times(1)).send(any(MimeMessage.class));
     }
 
     @Test

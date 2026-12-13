@@ -15,6 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,11 +64,11 @@ public class OtpService {
         String code = String.format("%06d", random.nextInt(1_000_000));
 
         // Invalidate all older unverified OTPs for this email+purpose
-        otpRepo.findAllByEmailAndPurposeAndVerifiedFalse(email, purpose)
-                .forEach(old -> {
-                    old.setVerified(true); // mark as consumed
-                    otpRepo.save(old);
-                });
+        List<OtpCode> replaced = otpRepo.findAllByEmailAndPurposeAndVerifiedFalse(email, purpose);
+        replaced.forEach(old -> {
+            old.setVerified(true); // mark as consumed
+            otpRepo.save(old);
+        });
 
         OtpCode otp = new OtpCode();
         otp.setEmail(email);
@@ -81,6 +82,12 @@ public class OtpService {
             events.otpRequested(email, code, purpose, expirationMinutes);
         } catch (AmqpException e) {
             log.error("[OTP] Could not queue the code email", e);
+            // Nothing was sent, so earlier codes stay usable and this request does not count toward the limit
+            otpRepo.delete(otp);
+            replaced.forEach(old -> {
+                old.setVerified(false);
+                otpRepo.save(old);
+            });
             throw new ApiException(HttpStatus.SERVICE_UNAVAILABLE,
                     "We couldn't send the code right now. Please try again in a moment.");
         }

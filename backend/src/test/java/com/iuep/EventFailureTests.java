@@ -1,8 +1,10 @@
 package com.iuep;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.iuep.entity.OtpCode;
 import com.iuep.entity.User;
 import com.iuep.messaging.EventPublisher;
+import com.iuep.repository.OtpCodeRepository;
 import com.iuep.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -16,6 +18,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -37,6 +40,7 @@ class EventFailureTests {
     @Autowired ObjectMapper json;
     @Autowired JdbcTemplate db;
     @Autowired UserRepository userRepo;
+    @Autowired OtpCodeRepository codes;
     @MockitoBean EventPublisher events;
 
     @BeforeEach
@@ -86,5 +90,28 @@ class EventFailureTests {
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.error")
                         .value("We couldn't send the code right now. Please try again in a moment."));
+    }
+
+    /** A code that never left must not cancel the one the student holds, or count toward the limit. */
+    @Test
+    void aCodeThatCouldNotBeSentLeavesNoTrace() throws Exception {
+        String stuId = createAccount("660203");
+        String email = "down." + stuId + "@example.com";
+        OtpCode held = new OtpCode();
+        held.setEmail(email);
+        held.setCode("111111");
+        held.setPurpose("password_reset");
+        held.setExpiresAt(LocalDateTime.now().plusMinutes(10));
+        codes.save(held);
+
+        mvc.perform(post("/api/auth/send-otp-for-recovery").header("X-Forwarded-For", "down-trace")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("stuId", stuId))))
+                .andExpect(status().isServiceUnavailable());
+
+        assertThat(codes.findAllByEmailAndPurposeAndVerifiedFalse(email, "password_reset"))
+                .extracting(OtpCode::getId).containsExactly(held.getId());
+        assertThat(codes.countByEmailAndPurposeAndCreatedAtAfter(
+                email, "password_reset", LocalDateTime.now().minusMinutes(15))).isEqualTo(1);
     }
 }
