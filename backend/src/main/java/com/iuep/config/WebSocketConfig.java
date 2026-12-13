@@ -1,6 +1,8 @@
 package com.iuep.config;
 
+import com.iuep.security.SubscriptionGuard;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -14,6 +16,17 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
+    private final SubscriptionGuard subscriptionGuard;
+
+    public WebSocketConfig(SubscriptionGuard subscriptionGuard) {
+        this.subscriptionGuard = subscriptionGuard;
+    }
+
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        registration.interceptors(subscriptionGuard);
+    }
+
     @Override
     public void configureMessageBroker(MessageBrokerRegistry config) {
         // Clients subscribe to /topic/* for broadcast messages
@@ -24,8 +37,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws")
-                .setAllowedOriginPatterns("*")
-                .withSockJS();
+        // With no allowed origins configured, only pages served by this app may connect
+        registry.addEndpoint("/ws").withSockJS();
     }
 }
