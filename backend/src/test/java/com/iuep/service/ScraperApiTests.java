@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.cache.ApiCache;
 import com.iuep.entity.FbPost;
 import com.iuep.repository.FbPostRepository;
 import com.iuep.repository.ScrapeLogRepository;
@@ -17,6 +18,7 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -33,7 +35,8 @@ class ScraperApiTests {
             "http://apify.test/v2/acts/apify~facebook-posts-scraper/run-sync-get-dataset-items";
 
     private final FbPostRepository posts = mock(FbPostRepository.class);
-    private final ScraperService scraper = new ScraperService(posts, mock(ScrapeLogRepository.class));
+    private final ApiCache cache = mock(ApiCache.class);
+    private final ScraperService scraper = new ScraperService(posts, mock(ScrapeLogRepository.class), cache);
     private final MockRestServiceServer apify = MockRestServiceServer.createServer(
             (RestTemplate) ReflectionTestUtils.getField(scraper, "restTemplate"));
 
@@ -58,6 +61,7 @@ class ScraperApiTests {
         assertThat(result).containsEntry("success", true).containsEntry("postsScraped", 1);
         ArgumentCaptor<FbPost> saved = ArgumentCaptor.forClass(FbPost.class);
         verify(posts).save(saved.capture());
+        verify(cache, atLeastOnce()).clear("iuep:posts:");
         FbPost post = saved.getValue();
         assertThat(post.getFbPostId()).isEqualTo("1");
         assertThat(post.getPostText()).isEqualTo("Hello");

@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.cache.ApiCache;
 import com.iuep.entity.FbPost;
 import com.iuep.entity.ScrapeLog;
 import com.iuep.repository.FbPostRepository;
@@ -104,6 +105,7 @@ public class ScraperService {
     private final FbPostRepository postRepo;
     private final ScrapeLogRepository logRepo;
     private final RestTemplate restTemplate;
+    private final ApiCache cache;
 
     /** True while any sweep (scheduled, page-triggered or admin) is running. */
     private final AtomicBoolean scrapeInProgress = new AtomicBoolean(false);
@@ -127,9 +129,10 @@ public class ScraperService {
     @Value("${app.apify.base-url:https://api.apify.com}")
     private String baseUrl;
 
-    public ScraperService(FbPostRepository postRepo, ScrapeLogRepository logRepo) {
+    public ScraperService(FbPostRepository postRepo, ScrapeLogRepository logRepo, ApiCache cache) {
         this.postRepo = postRepo;
         this.logRepo = logRepo;
+        this.cache = cache;
 
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(CONNECT_TIMEOUT);
@@ -536,6 +539,7 @@ public class ScraperService {
         post.setScrapedAt(LocalDateTime.now());
 
         postRepo.save(post);
+        cache.clear(ApiCache.POSTS);
         return true;
     }
 

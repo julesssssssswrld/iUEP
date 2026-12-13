@@ -1,0 +1,31 @@
+# Redis (cache) and RabbitMQ (queues) for iUEP. start.bat runs "docker compose up".
+# Ports are reachable from this computer only.
+name: iuep
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["127.0.0.1:6379:6379"]
+    mem_limit: 128m
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    # Queued messages are stored under the host name, so it must not change between runs
+    hostname: rabbitmq
+    ports: ["127.0.0.1:5672:5672", "127.0.0.1:15672:15672"]
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-iuep}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-iuep-dev}
+    volumes: ["rabbitmq-data:/var/lib/rabbitmq"]
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+volumes:
+  rabbitmq-data:

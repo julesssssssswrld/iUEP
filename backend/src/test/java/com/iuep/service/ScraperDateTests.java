@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.cache.ApiCache;
 import com.iuep.entity.FbPost;
 import com.iuep.repository.FbPostRepository;
 import com.iuep.repository.ScrapeLogRepository;
@@ -18,7 +19,8 @@ import static org.mockito.Mockito.when;
 class ScraperDateTests {
 
     private final FbPostRepository posts = mock(FbPostRepository.class);
-    private final ScraperService scraper = new ScraperService(posts, mock(ScrapeLogRepository.class));
+    private final ScraperService scraper = new ScraperService(posts, mock(ScrapeLogRepository.class),
+            mock(ApiCache.class));
 
     private void stored(String... dates) {
         List<FbPost> rows = Stream.of(dates).map(date -> {

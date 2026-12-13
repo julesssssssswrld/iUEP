@@ -1,6 +1,6 @@
 package com.iuep.controller;
 
-import com.iuep.entity.Course;
+import com.iuep.cache.ApiCache;
 import com.iuep.exception.GlobalExceptionHandler.ApiException;
 import com.iuep.repository.CourseRepository;
 import org.springframework.http.ResponseEntity;
@@ -12,19 +12,22 @@ public class CourseController {
 
     private final CourseRepository courseRepo;
 
-    public CourseController(CourseRepository courseRepo) {
+    private final ApiCache cache;
+
+    public CourseController(CourseRepository courseRepo, ApiCache cache) {
         this.courseRepo = courseRepo;
+        this.cache = cache;
     }
 
     @GetMapping
     public ResponseEntity<?> getAll() {
-        return ResponseEntity.ok(courseRepo.findAllByOrderByCollegeAscCourseCodeAsc());
+        return ApiCache.response(cache.json(ApiCache.COURSES + "all", courseRepo::findAllByOrderByCollegeAscCourseCodeAsc));
     }
 
     @GetMapping("/{code}")
     public ResponseEntity<?> getByCode(@PathVariable String code) {
-        Course course = courseRepo.findById(code.toUpperCase())
-                .orElseThrow(() -> ApiException.notFound("Course not found"));
-        return ResponseEntity.ok(course);
+        String courseCode = code.toUpperCase();
+        return ApiCache.response(cache.json(ApiCache.COURSES + courseCode, () -> courseRepo.findById(courseCode)
+                .orElseThrow(() -> ApiException.notFound("Course not found"))));
     }
 }
