@@ -423,7 +423,7 @@ function advanceToStep(step, DOM) {
 }
 
 /* ══════════════════════════════════════════════
- *  STAFF PORTALS (admin.html, faculty.html)
+ *  STAFF PORTALS (ID office and faculty)
  * ══════════════════════════════════════════════ */
 
 const STAFF_PORTALS = {
@@ -454,86 +454,37 @@ function startStaffSession(portal, account) {
     sessionStorage.setItem(portal.sessionKey, JSON.stringify(portal.toSession(account)));
 }
 
-/** Skips the login form when the browser still has a valid session cookie for this portal. */
-async function resumeStaffSession(portal) {
+/** Skips the login form when the browser still has a valid session cookie for either portal. */
+async function resumeStaffSession() {
     try {
-        const res = await fetch(portal.meUrl, { headers: { Accept: 'application/json' } });
-        if (!res.ok) {
+        for (const portal of Object.values(STAFF_PORTALS)) {
+            const res = await fetch(portal.meUrl, { headers: { Accept: 'application/json' } });
+            if (res.ok) {
+                startStaffSession(portal, await res.json());
+                window.location.replace(staffNextPage(portal));
+                return;
+            }
             sessionStorage.removeItem(portal.sessionKey);
-            return;
         }
-        startStaffSession(portal, await res.json());
-        window.location.replace(staffNextPage(portal));
     } catch {
         /* server unreachable: just show the login form */
     }
 }
 
 /* ══════════════════════════════════════════════
- *  ADMIN LOGIN PAGE
+ *  STAFF LOGIN PAGE
  * ══════════════════════════════════════════════ */
 
-function initAdminLogin() {
-    const form = document.getElementById('admin-login-form');
-    const usernameInput = document.getElementById('admin-login-username');
-    const passwordInput = document.getElementById('admin-login-password');
-    const submitBtn = document.getElementById('admin-login-submit');
-    const messageEl = document.getElementById('admin-login-message');
+function initStaffLogin() {
+    const form = document.getElementById('staff-login-form');
+    if (!form) return; // Not on staff login page
 
-    if (!form) return; // Not on admin login page
+    const usernameInput = document.getElementById('staff-login-username');
+    const passwordInput = document.getElementById('staff-login-password');
+    const submitBtn = document.getElementById('staff-login-submit');
+    const messageEl = document.getElementById('staff-login-message');
 
-    resumeStaffSession(STAFF_PORTALS.admin);
-
-    // Login submission
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-        hideMessage(messageEl);
-
-        const username = usernameInput.value.trim();
-        const password = passwordInput.value;
-
-        if (!username) {
-            showMessage(messageEl, 'Please enter your admin username.');
-            usernameInput.focus();
-            return;
-        }
-
-        if (!password) {
-            showMessage(messageEl, 'Please enter your password.');
-            passwordInput.focus();
-            return;
-        }
-
-        setButtonLoading(submitBtn, true);
-
-        try {
-            const result = await authFetch('/admin-login', { username, password });
-
-            if (result.success) {
-                startStaffSession(STAFF_PORTALS.admin, result.admin);
-                window.location.replace(staffNextPage(STAFF_PORTALS.admin));
-            }
-        } catch (err) {
-            showMessage(messageEl, err.message);
-            setButtonLoading(submitBtn, false);
-        }
-    });
-}
-
-/* ══════════════════════════════════════════════
- *  FACULTY LOGIN PAGE
- * ══════════════════════════════════════════════ */
-
-function initFacultyLogin() {
-    const form = document.getElementById('faculty-login-form');
-    if (!form) return; // Not on faculty login page
-
-    resumeStaffSession(STAFF_PORTALS.faculty);
-
-    const usernameInput = document.getElementById('faculty-login-username');
-    const passwordInput = document.getElementById('faculty-login-password');
-    const submitBtn = document.getElementById('faculty-login-submit');
-    const messageEl = document.getElementById('faculty-login-message');
+    resumeStaffSession();
 
     form.addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -543,7 +494,7 @@ function initFacultyLogin() {
         const password = passwordInput.value;
 
         if (!username) {
-            showMessage(messageEl, 'Please enter your faculty username.');
+            showMessage(messageEl, 'Please enter your username.');
             usernameInput.focus();
             return;
         }
@@ -556,10 +507,11 @@ function initFacultyLogin() {
         setButtonLoading(submitBtn, true);
 
         try {
-            const result = await authFetch('/faculty-login', { username, password });
+            const result = await authFetch('/staff-login', { username, password });
             if (result.success) {
-                startStaffSession(STAFF_PORTALS.faculty, result.faculty);
-                window.location.replace(staffNextPage(STAFF_PORTALS.faculty));
+                const portal = STAFF_PORTALS[result.portal];
+                startStaffSession(portal, result.account);
+                window.location.replace(staffNextPage(portal));
             }
         } catch (err) {
             showMessage(messageEl, err.message);
@@ -575,8 +527,7 @@ function initFacultyLogin() {
 function initAuth() {
     initLogin();
     initSignup();
-    initAdminLogin();
-    initFacultyLogin();
+    initStaffLogin();
 }
 
 if (document.readyState === 'loading') {

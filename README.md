@@ -5,8 +5,8 @@ A university portal for students, the ID office and faculty. Spring Boot backend
 | Who | What they can do | Sign in at |
 | :--- | :--- | :--- |
 | Student | Read posts from university Facebook pages, view grades, apply for an ID, track it, report it lost | `/login.html` |
-| ID office | Review ID applications, move them through production, export the claimed history, manage admin accounts | `/admin.html` |
-| Faculty | Add, edit and delete students and grades, import students from `.xlsx`, `.xls` or `.csv` | `/faculty.html` |
+| ID office | Review ID applications, move them through production, export the claimed history, manage admin accounts | `/staff.html` |
+| Faculty | Add, edit and delete students and grades, import students from `.xlsx`, `.xls` or `.csv` | `/staff.html` |
 
 ## Running it
 

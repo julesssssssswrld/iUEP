@@ -42,14 +42,9 @@ public class AuthController {
         return ResponseEntity.ok(authService.login(body.get("stuId"), body.get("password"), response));
     }
 
-    @PostMapping("/admin-login")
-    public ResponseEntity<?> adminLogin(@RequestBody Map<String, String> body, HttpServletResponse response) {
-        return ResponseEntity.ok(authService.adminLogin(body.get("username"), body.get("password"), response));
-    }
-
-    @PostMapping("/faculty-login")
-    public ResponseEntity<?> facultyLogin(@RequestBody Map<String, String> body, HttpServletResponse response) {
-        return ResponseEntity.ok(authService.facultyLogin(body.get("username"), body.get("password"), response));
+    @PostMapping("/staff-login")
+    public ResponseEntity<?> staffLogin(@RequestBody Map<String, String> body, HttpServletResponse response) {
+        return ResponseEntity.ok(authService.staffLogin(body.get("username"), body.get("password"), response));
     }
 
     @PostMapping("/logout")

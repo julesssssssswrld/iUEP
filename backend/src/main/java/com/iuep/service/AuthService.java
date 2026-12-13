@@ -212,54 +212,38 @@ public class AuthService {
         return Map.of("success", true, "user", userData);
     }
 
-    /** Admin login */
-    public Map<String, Object> adminLogin(String username, String password, HttpServletResponse response) {
-        if (username == null || password == null) {
-            throw ApiException.badRequest("Username and password are required.");
-        }
-
-        Admin admin = adminRepo.findByUsername(username)
-                .orElseThrow(() -> ApiException.unauthorized("Invalid admin credentials."));
-
-        if (admin.getPasswordHash() == null || !passwordEncoder.matches(password, admin.getPasswordHash())) {
-            throw ApiException.unauthorized("Invalid admin credentials.");
-        }
-
-        String token = jwtUtil.generateAdminToken(admin.getId(), admin.getUsername());
-        setJwtCookie(response, token);
-
-        Map<String, Object> adminData = new LinkedHashMap<>();
-        adminData.put("id", admin.getId());
-        adminData.put("username", admin.getUsername());
-        adminData.put("displayName", admin.getDisplayName());
-        adminData.put("role", admin.getRole());
-
-        return Map.of("success", true, "admin", adminData);
-    }
-
-    /** Faculty (professor) login */
-    public Map<String, Object> facultyLogin(String username, String password, HttpServletResponse response) {
+    /** ID office and faculty sign in on one page; the account found decides which portal opens. */
+    public Map<String, Object> staffLogin(String username, String password, HttpServletResponse response) {
         if (username == null || password == null || username.isBlank()) {
             throw ApiException.badRequest("Username and password are required.");
         }
+        String name = username.trim();
 
-        Faculty faculty = facultyRepo.findByUsername(username.trim())
-                .orElseThrow(() -> ApiException.unauthorized("Invalid faculty credentials."));
+        Admin admin = adminRepo.findByUsername(name)
+                .filter(a -> verifyPassword(password, a.getPasswordHash()))
+                .orElse(null);
+        if (admin != null) {
+            setJwtCookie(response, jwtUtil.generateAdminToken(admin.getId(), admin.getUsername()));
 
-        if (!verifyPassword(password, faculty.getPasswordHash())) {
-            throw ApiException.unauthorized("Invalid faculty credentials.");
+            Map<String, Object> account = new LinkedHashMap<>();
+            account.put("id", admin.getId());
+            account.put("username", admin.getUsername());
+            account.put("displayName", admin.getDisplayName());
+            account.put("role", admin.getRole());
+            return Map.of("success", true, "portal", "admin", "account", account);
         }
 
-        String token = jwtUtil.generateFacultyToken(faculty.getId(), faculty.getUsername());
-        setJwtCookie(response, token);
+        Faculty faculty = facultyRepo.findByUsername(name)
+                .filter(f -> verifyPassword(password, f.getPasswordHash()))
+                .orElseThrow(() -> ApiException.unauthorized("Invalid username or password."));
+        setJwtCookie(response, jwtUtil.generateFacultyToken(faculty.getId(), faculty.getUsername()));
 
-        Map<String, Object> facultyData = new LinkedHashMap<>();
-        facultyData.put("id", faculty.getId());
-        facultyData.put("username", faculty.getUsername());
-        facultyData.put("displayName", faculty.getDisplayName());
-        facultyData.put("department", faculty.getDepartment());
-
-        return Map.of("success", true, "faculty", facultyData);
+        Map<String, Object> account = new LinkedHashMap<>();
+        account.put("id", faculty.getId());
+        account.put("username", faculty.getUsername());
+        account.put("displayName", faculty.getDisplayName());
+        account.put("department", faculty.getDepartment());
+        return Map.of("success", true, "portal", "faculty", "account", account);
     }
 
     /** Logout — clear JWT cookie */

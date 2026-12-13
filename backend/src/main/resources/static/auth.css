@@ -406,14 +406,6 @@ body::after {
     opacity: 0.8;
 }
 
-/* Staff pages stack two separate links */
-.auth-footer-links {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-sm);
-}
-
 .auth-guest {
     text-align: center;
     margin-top: var(--space-lg);
@@ -627,10 +619,10 @@ body::after {
 }
 
 /* ----------------------------------------------
- *  14. Admin Login Badge
+ *  14. Staff Login Badge
  * ---------------------------------------------- */
 
-.admin-login-badge {
+.staff-login-badge {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -647,7 +639,7 @@ body::after {
     letter-spacing: 0.08em;
 }
 
-.admin-login-badge svg {
+.staff-login-badge svg {
     flex-shrink: 0;
 }
 

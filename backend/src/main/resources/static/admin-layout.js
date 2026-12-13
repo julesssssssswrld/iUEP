@@ -41,8 +41,10 @@ const FACULTY_NAV_ITEMS = [
 
 /**
  * Pages pick their portal with <body data-portal="faculty">; anything else is the admin portal.
- * Each portal has its own nav, landing page, session key and login page.
+ * Each portal has its own nav, landing page and session key; both share one login page.
  */
+const STAFF_LOGIN_PAGE = 'staff.html';
+
 const PORTALS = {
     admin: {
         navItems: ADMIN_NAV_ITEMS,
@@ -51,7 +53,6 @@ const PORTALS = {
         defaultName: 'ID Office Admin',
         sessionKey: 'iUEP_admin_session',
         sessionFlag: 'isAdmin',
-        loginHref: 'admin.html',
         meEndpoint: '/admin/me',
     },
     faculty: {
@@ -61,7 +62,6 @@ const PORTALS = {
         defaultName: 'Faculty Portal',
         sessionKey: 'iUEP_faculty_session',
         sessionFlag: 'isFaculty',
-        loginHref: 'faculty.html',
         meEndpoint: '/faculty/me',
     },
 };
@@ -197,11 +197,11 @@ function getFacultySession() {
     return readPortalSession(PORTALS.faculty);
 }
 
-/** Sends the browser to the portal's login page, remembering the page to come back to. */
+/** Sends the browser to the staff login page, remembering the page to come back to. */
 function redirectToLogin(portal = currentPortal()) {
     sessionStorage.removeItem(portal.sessionKey);
     const here = window.location.pathname.split('/').pop() + window.location.search;
-    window.location.replace(`${portal.loginHref}?next=${encodeURIComponent(here)}`);
+    window.location.replace(`${STAFF_LOGIN_PAGE}?next=${encodeURIComponent(here)}`);
 }
 
 /**
@@ -246,7 +246,7 @@ async function adminLogout() {
     } catch {
         /* still leave the page even if the request fails */
     }
-    window.location.href = portal.loginHref;
+    window.location.href = STAFF_LOGIN_PAGE;
 }
 
 /* ----------------------------------------------
