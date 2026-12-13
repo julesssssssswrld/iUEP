@@ -17,6 +17,9 @@ Thumbs.db
 # ── Uploads (runtime images) ──
 uploads/
 
+# ── Logs ──
+logs/
+
 # ── Environment / Secrets ──
 .env
 

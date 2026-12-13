@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.logging.Mask;
 import com.iuep.entity.IdApplication;
 import com.iuep.entity.StudentGrade;
 import com.iuep.entity.Subject;
@@ -132,7 +133,7 @@ public class FacultyService {
 
         Runnable afterCommit = () -> {
             int deleted = uploadCleanup.deleteUploads(uploadPaths);
-            if (deleted > 0) log.info("[Faculty] Removed {} uploaded file(s) of deleted student {}", deleted, stuId);
+            if (deleted > 0) log.info("[Faculty] Removed {} uploaded file(s) of deleted student {}", deleted, Mask.ids(stuId));
             if (!apps.isEmpty()) {
                 notificationService.notifyAdmins("student_deleted", Map.of("studentId", stuId));
             }
@@ -275,7 +276,7 @@ public class FacultyService {
         String describe() {
             return String.format("%s, %s %s | %s %s-%s | bday=%s | email=%s",
                     lastName, firstName, middleName != null ? middleName : "",
-                    course, yearLevel, section, birthday, email != null ? email : "");
+                    course, yearLevel, section, maskedBirthday(birthday), email != null ? Mask.emails(email) : "");
         }
     }
 
@@ -465,7 +466,12 @@ public class FacultyService {
     private static String describe(User u) {
         return String.format("%s, %s %s | %s %s-%s | bday=%s | email=%s",
                 u.getLastName(), u.getFirstName(), nz(u.getMiddleName()),
-                u.getCourse(), u.getYearLevel(), u.getSection(), u.getBirthday(), nz(u.getEmail()));
+                u.getCourse(), u.getYearLevel(), u.getSection(), maskedBirthday(u.getBirthday()), nz(Mask.emails(u.getEmail())));
+    }
+
+    /** The audit trail records that a birthday is set, not what it is. */
+    private static String maskedBirthday(LocalDate birthday) {
+        return birthday == null ? null : "****-**-**";
     }
 
     private static String describe(StudentGrade g) {

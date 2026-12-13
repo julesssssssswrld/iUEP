@@ -1,12 +1,18 @@
 package com.iuep.exception;
 
+import com.iuep.logging.Mask;
+import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
 import java.util.Map;
@@ -37,10 +43,23 @@ public class GlobalExceptionHandler {
                 .body(Map.of("error", "This conflicts with data already saved. Reload and try again."));
     }
 
+    /** Anything else. A request the client got wrong keeps its 4xx status; a failure of ours is logged. */
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String, String>> handleGeneral(Exception ex) {
-        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(Map.of("error", "An unexpected error occurred."));
+    public ResponseEntity<Map<String, String>> handleGeneral(Exception ex, HttpServletRequest request) {
+        HttpStatusCode status = HttpStatus.INTERNAL_SERVER_ERROR;
+        if (ex instanceof ErrorResponse error) {
+            status = error.getStatusCode();
+        } else if (ex instanceof HttpMessageNotReadableException || ex instanceof MethodArgumentTypeMismatchException) {
+            status = HttpStatus.BAD_REQUEST;
+        }
+
+        String message = status.value() == 404 ? "Not found." : "Bad request.";
+        if (status.is5xxServerError()) {
+            // No query string or body: either may hold personal data
+            log.error("{} {} failed", request.getMethod(), Mask.ids(request.getRequestURI()), ex);
+            message = "An unexpected error occurred.";
+        }
+        return ResponseEntity.status(status).body(Map.of("error", message));
     }
 
     public static class ApiException extends RuntimeException {

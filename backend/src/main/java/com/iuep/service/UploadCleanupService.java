@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.logging.Mask;
 import com.iuep.repository.IdApplicationRepository;
 import com.iuep.repository.UserRepository;
 import org.slf4j.Logger;
@@ -88,9 +89,9 @@ public class UploadCleanupService {
             if (!isReferenced.test("/uploads/" + folder + "/" + file.getName())) {
                 if (file.delete()) {
                     deleted++;
-                    log.info("[UploadCleanup] Deleted orphan: {}", file.getName());
+                    log.info("[UploadCleanup] Deleted orphan: {}", Mask.ids(file.getName()));
                 } else {
-                    log.warn("[UploadCleanup] Failed to delete: {}", file.getName());
+                    log.warn("[UploadCleanup] Failed to delete: {}", Mask.ids(file.getName()));
                 }
             }
         }
@@ -123,22 +124,22 @@ public class UploadCleanupService {
             String fileName = dbPath.substring(("/uploads/" + folder + "/").length());
             if (fileName.isEmpty() || fileName.contains("/") || fileName.contains("\\")
                     || fileName.contains("..") || fileName.indexOf('\0') >= 0) {
-                log.warn("[UploadCleanup] Refusing to delete suspicious path: {}", dbPath);
+                log.warn("[UploadCleanup] Refusing to delete suspicious path: {}", Mask.ids(dbPath));
                 continue;
             }
             Path dir = folderPath(folder);
             Path target = dir.resolve(fileName).normalize();
             if (!dir.equals(target.getParent())) {
-                log.warn("[UploadCleanup] Refusing to delete path outside upload dir: {}", dbPath);
+                log.warn("[UploadCleanup] Refusing to delete path outside upload dir: {}", Mask.ids(dbPath));
                 continue;
             }
             try {
                 if (Files.deleteIfExists(target)) {
                     deleted++;
-                    log.info("[UploadCleanup] Deleted upload: {}", fileName);
+                    log.info("[UploadCleanup] Deleted upload: {}", Mask.ids(fileName));
                 }
             } catch (IOException | SecurityException e) {
-                log.warn("[UploadCleanup] Failed to delete {}: {}", fileName, e.getMessage());
+                log.warn("[UploadCleanup] Failed to delete {}: {}", Mask.ids(fileName), Mask.ids(e.getMessage()));
             }
         }
         return deleted;

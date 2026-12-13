@@ -1,5 +1,6 @@
 package com.iuep.service;
 
+import com.iuep.logging.Mask;
 import com.iuep.entity.IdApplication;
 import com.iuep.entity.User;
 import com.iuep.exception.GlobalExceptionHandler.ApiException;
@@ -84,7 +85,7 @@ public class IdApplicationService {
         } catch (ApiException e) {
             throw e;
         } catch (Exception e) {
-            log.error("Failed to save ID application for student {}", studentId, e);
+            log.error("Failed to save ID application for student {}", Mask.ids(studentId), e);
             throw new RuntimeException("Failed to save ID application", e);
         }
     }

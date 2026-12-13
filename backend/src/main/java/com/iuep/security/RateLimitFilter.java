@@ -1,5 +1,6 @@
 package com.iuep.security;
 
+import com.iuep.logging.Mask;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -52,7 +53,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
         RateBucket bucket = buckets.computeIfAbsent(bucketKey, k -> new RateBucket(tier.maxTokens, tier.refillPerSecond));
 
         if (!bucket.tryConsume()) {
-            log.warn("[RateLimit] 429 for IP={} path={} tier={}", ip, path, tier.name());
+            log.warn("[RateLimit] 429 for IP={} path={} tier={}", Mask.ip(ip), Mask.ids(path), tier.name());
             response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
             response.setContentType("application/json");
             response.getWriter().write("{\"error\":\"Too many requests. Please wait a moment and try again.\"}");
