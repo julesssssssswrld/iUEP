@@ -35,6 +35,17 @@ const apiFetch = async (endpoint, options = {}) => {
 };
 
 /* ──────────────────────────────────────────────
+ *  Button Loading State
+ * ────────────────────────────────────────────── */
+
+/** Swaps a button's label for a spinner and blocks further clicks while a request runs. */
+function setButtonLoading(button, loading) {
+    button.classList.toggle('is-loading', loading);
+    button.setAttribute('aria-busy', String(loading));
+    button.disabled = loading;
+}
+
+/* ──────────────────────────────────────────────
  *  Storage Helpers
  * ────────────────────────────────────────────── */
 

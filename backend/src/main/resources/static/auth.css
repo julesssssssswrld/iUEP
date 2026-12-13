@@ -8,9 +8,10 @@
  * ---------------------------------------------- */
 
 :root {
-    --uep-blue: #17376E;
     --uep-yellow: #FFD700;
-    --blue-button-hover: color-mix(in srgb, #1737da 75%, white);
+    /* Brighter than the brand blue so buttons stand out against the card */
+    --auth-action: #2563eb;
+    --auth-action-hover: #1d4ed8;
 
     --background: #f7f7f7;
     --surface: #ffffff;
@@ -146,10 +147,10 @@ body::after {
     max-height: 90vh;
     display: flex;
     flex-direction: column;
-    background: rgba(255, 255, 255, 0.08);
-    backdrop-filter: blur(5px);
-    -webkit-backdrop-filter: blur(5px);
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(8, 20, 48, 0.35);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.28);
     border-radius: 1.5rem;
     padding: var(--space-2xl);
     position: relative;
@@ -239,7 +240,7 @@ body::after {
 
 .auth-input {
     padding: 0.7rem 1rem;
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 0.75rem;
     background: rgba(0, 0, 0, 0.2);
     color: #ffffff;
@@ -254,13 +255,13 @@ body::after {
 }
 
 .auth-input:focus {
-    border-color: rgba(255, 255, 255, 0.4);
-    background: rgba(255, 255, 255, 0.1);
-    box-shadow: 0 0 0 3px rgba(79, 142, 247, 0.15);
+    border-color: #93bbfd;
+    background: rgba(255, 255, 255, 0.12);
+    box-shadow: 0 0 0 3px rgba(147, 187, 253, 0.35);
 }
 
 .auth-input:disabled {
-    opacity: 0.35;
+    opacity: 0.5;
     cursor: not-allowed;
 }
 
@@ -301,7 +302,7 @@ body::after {
     padding: 0.7rem 1.2rem;
     border: none;
     border-radius: 0.75rem;
-    background: var(--uep-blue);
+    background: var(--auth-action);
     color: #fff;
     font-family: inherit;
     font-size: var(--font-sm);
@@ -312,7 +313,7 @@ body::after {
 }
 
 .btn-verify:hover {
-    background: var(--blue-button-hover);
+    background: var(--auth-action-hover);
 }
 
 .btn-verify:disabled {
@@ -329,7 +330,7 @@ body::after {
     padding: 0.8rem;
     border: none;
     border-radius: 0.75rem;
-    background: var(--uep-blue);
+    background: var(--auth-action);
     color: #fff;
     font-family: inherit;
     font-size: var(--font-body);
@@ -340,8 +341,8 @@ body::after {
 }
 
 .auth-btn-primary:hover {
-    background: var(--blue-button-hover);
-    box-shadow: 0 4px 16px rgba(23, 55, 110, 0.4);
+    background: var(--auth-action-hover);
+    box-shadow: 0 4px 16px rgba(37, 99, 235, 0.45);
 }
 
 .auth-btn-primary:active {
@@ -355,6 +356,34 @@ body::after {
     box-shadow: none;
 }
 
+/* Loading: the label stays in place (keeping the button's width) under a centred spinner */
+.auth-btn-primary.is-loading,
+.btn-verify.is-loading {
+    position: relative;
+    color: transparent;
+    opacity: 1;
+    cursor: wait;
+}
+
+.is-loading::after {
+    content: '';
+    position: absolute;
+    top: calc(50% - 0.6rem);
+    left: calc(50% - 0.6rem);
+    width: 1.2rem;
+    height: 1.2rem;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 /* ----------------------------------------------
  *  8. Links & Footer
  * ---------------------------------------------- */
@@ -363,7 +392,7 @@ body::after {
     text-align: center;
     margin-top: var(--space-lg);
     font-size: var(--font-sm);
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.8);
 }
 
 .auth-footer a {
@@ -393,9 +422,9 @@ body::after {
 .auth-guest-link {
     display: inline-block;
     padding: 0.55rem 1.5rem;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.4);
     border-radius: 0.75rem;
-    color: rgba(255, 255, 255, 0.7);
+    color: rgba(255, 255, 255, 0.9);
     font-size: var(--font-sm);
     font-weight: 600;
     text-decoration: none;
@@ -404,8 +433,8 @@ body::after {
 
 .auth-guest-link:hover {
     color: #ffffff;
-    border-color: rgba(255, 255, 255, 0.4);
-    background: rgba(255, 255, 255, 0.06);
+    border-color: rgba(255, 255, 255, 0.65);
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .auth-forgot {
@@ -415,7 +444,7 @@ body::after {
 
 .auth-forgot a {
     font-size: var(--font-xs);
-    color: rgba(255, 255, 255, 0.5);
+    color: rgba(255, 255, 255, 0.8);
     text-decoration: none;
     transition: color 0.2s;
 }
@@ -440,13 +469,13 @@ body::after {
     width: 2rem;
     height: 2rem;
     border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.2);
+    border: 2px solid rgba(255, 255, 255, 0.4);
     display: flex;
     align-items: center;
     justify-content: center;
     font-size: var(--font-xs);
     font-weight: 700;
-    color: rgba(255, 255, 255, 0.3);
+    color: rgba(255, 255, 255, 0.65);
     transition: all 0.3s ease;
     flex-shrink: 0;
 }
@@ -466,7 +495,7 @@ body::after {
 .auth-step-connector {
     width: 2.5rem;
     height: 2px;
-    background: rgba(255, 255, 255, 0.15);
+    background: rgba(255, 255, 255, 0.3);
     transition: background 0.3s ease;
 }
 
@@ -487,7 +516,7 @@ body::after {
     padding-top: var(--space-sm);
     margin-top: var(--space-sm);
     margin-bottom: var(--space-sm);
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
 }
 
 /* ----------------------------------------------
@@ -510,19 +539,19 @@ body::after {
 .auth-message.success {
     background: rgba(34, 197, 94, 0.15);
     border: 1px solid rgba(34, 197, 94, 0.3);
-    color: #4ade80;
+    color: #bbf7d0;
 }
 
 .auth-message.error {
     background: rgba(239, 68, 68, 0.15);
     border: 1px solid rgba(239, 68, 68, 0.3);
-    color: #f87171;
+    color: #fecaca;
 }
 
 .auth-message.info {
     background: rgba(79, 142, 247, 0.15);
     border: 1px solid rgba(79, 142, 247, 0.3);
-    color: #93bbfd;
+    color: #dbeafe;
 }
 
 /* ----------------------------------------------
@@ -586,6 +615,17 @@ body::after {
     }
 }
 
+@media (prefers-reduced-motion: reduce) {
+    body::before,
+    body::after {
+        animation: none;
+    }
+
+    .is-loading::after {
+        animation-duration: 1.5s;
+    }
+}
+
 /* ----------------------------------------------
  *  14. Admin Login Badge
  * ---------------------------------------------- */
@@ -600,7 +640,7 @@ body::after {
     border-radius: 2rem;
     background: rgba(239, 68, 68, 0.12);
     border: 1px solid rgba(239, 68, 68, 0.25);
-    color: #fca5a5;
+    color: #fecaca;
     font-size: var(--font-xs);
     font-weight: 700;
     text-transform: uppercase;

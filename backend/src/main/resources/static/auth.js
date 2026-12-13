@@ -76,15 +76,12 @@ function initLogin() {
             return;
         }
 
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Logging in...';
+        setButtonLoading(submitBtn, true);
 
         try {
             const result = await authFetch('/login', { stuId, password });
 
             if (result.success) {
-                showMessage(messageEl, 'Login successful! Redirecting...', 'success');
-
                 // Store session — must use the same key getSessionUser() reads
                 const sessionUser = {
                     stu_id: result.user.stuId,
@@ -98,15 +95,11 @@ function initLogin() {
                     profile_pic: result.user.profilePic || null,
                 };
                 sessionStorage.setItem('iUEP_current_user', JSON.stringify(sessionUser));
-
-                setTimeout(() => {
-                    window.location.href = 'index.html';
-                }, 800);
+                window.location.href = 'index.html';
             }
         } catch (err) {
             showMessage(messageEl, err.message);
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Log In';
+            setButtonLoading(submitBtn, false);
         }
     });
 }
@@ -175,16 +168,14 @@ function initSignup() {
             return;
         }
 
-        DOM.verifyIdBtn.disabled = true;
-        DOM.verifyIdBtn.textContent = 'Checking...';
+        setButtonLoading(DOM.verifyIdBtn, true);
 
         try {
             const result = await authFetch('/check-student', { stuId });
 
             if (!result.exists) {
                 showMessage(DOM.messageEl, 'No student found with this ID. Please contact the registrar.');
-                DOM.verifyIdBtn.disabled = false;
-                DOM.verifyIdBtn.textContent = 'Verify';
+                setButtonLoading(DOM.verifyIdBtn, false);
                 DOM.stuIdInput.classList.add('error');
                 return;
             }
@@ -194,6 +185,8 @@ function initSignup() {
             DOM.stuIdInput.disabled = true;
             DOM.stuIdInput.classList.remove('error');
             DOM.stuIdInput.classList.add('success');
+            setButtonLoading(DOM.verifyIdBtn, false);
+            DOM.verifyIdBtn.disabled = true;
             DOM.verifyIdBtn.textContent = '✓';
             showMessage(DOM.messageEl, 'Student ID verified. Please enter your date of birth.', 'success');
 
@@ -201,8 +194,7 @@ function initSignup() {
 
         } catch (err) {
             showMessage(DOM.messageEl, err.message);
-            DOM.verifyIdBtn.disabled = false;
-            DOM.verifyIdBtn.textContent = 'Verify';
+            setButtonLoading(DOM.verifyIdBtn, false);
         }
     });
 
@@ -217,8 +209,7 @@ function initSignup() {
             return;
         }
 
-        DOM.verifyBdayBtn.disabled = true;
-        DOM.verifyBdayBtn.textContent = 'Verifying...';
+        setButtonLoading(DOM.verifyBdayBtn, true);
 
         try {
             const result = await authFetch('/verify-birthday', {
@@ -228,8 +219,7 @@ function initSignup() {
 
             if (!result.verified) {
                 showMessage(DOM.messageEl, 'Date of birth does not match our records.');
-                DOM.verifyBdayBtn.disabled = false;
-                DOM.verifyBdayBtn.textContent = 'Verify';
+                setButtonLoading(DOM.verifyBdayBtn, false);
                 DOM.birthdayInput.classList.add('error');
                 return;
             }
@@ -240,6 +230,8 @@ function initSignup() {
             DOM.birthdayInput.disabled = true;
             DOM.birthdayInput.classList.remove('error');
             DOM.birthdayInput.classList.add('success');
+            setButtonLoading(DOM.verifyBdayBtn, false);
+            DOM.verifyBdayBtn.disabled = true;
             DOM.verifyBdayBtn.textContent = '✓';
 
             // Auto-fill student info
@@ -252,8 +244,7 @@ function initSignup() {
 
         } catch (err) {
             showMessage(DOM.messageEl, err.message);
-            DOM.verifyBdayBtn.disabled = false;
-            DOM.verifyBdayBtn.textContent = 'Verify';
+            setButtonLoading(DOM.verifyBdayBtn, false);
         }
     });
 
@@ -268,22 +259,21 @@ function initSignup() {
             return;
         }
 
-        DOM.sendCodeBtn.disabled = true;
-        DOM.sendCodeBtn.textContent = 'Sending...';
+        setButtonLoading(DOM.sendCodeBtn, true);
 
         try {
             await authFetch('/send-otp', { email, purpose: 'signup', signupToken: signupState.signupToken });
 
             showMessage(DOM.messageEl, 'Verification code sent to your email!', 'info');
             DOM.emailInput.disabled = true;
+            setButtonLoading(DOM.sendCodeBtn, false);
             DOM.sendCodeBtn.textContent = 'Resend';
-            DOM.sendCodeBtn.disabled = false;
             DOM.otpInput.disabled = false;
             DOM.verifyOtpBtn.disabled = false;
             DOM.otpInput.focus();
         } catch (err) {
             showMessage(DOM.messageEl, err.message || 'Failed to send code.');
-            DOM.sendCodeBtn.disabled = false;
+            setButtonLoading(DOM.sendCodeBtn, false);
             DOM.sendCodeBtn.textContent = 'Send Code';
         }
     });
@@ -303,8 +293,7 @@ function initSignup() {
             return;
         }
 
-        DOM.verifyOtpBtn.disabled = true;
-        DOM.verifyOtpBtn.textContent = 'Verifying...';
+        setButtonLoading(DOM.verifyOtpBtn, true);
 
         try {
             await authFetch('/verify-otp', {
@@ -318,15 +307,15 @@ function initSignup() {
             DOM.otpInput.disabled = true;
             DOM.otpInput.classList.add('success');
             DOM.sendCodeBtn.disabled = true;
-            DOM.verifyOtpBtn.textContent = '✓';
+            setButtonLoading(DOM.verifyOtpBtn, false);
             DOM.verifyOtpBtn.disabled = true;
+            DOM.verifyOtpBtn.textContent = '✓';
 
             showMessage(DOM.messageEl, 'Email verified! Set up your account below.', 'success');
             advanceToStep(4, DOM);
         } catch (err) {
             showMessage(DOM.messageEl, err.message || 'Invalid or expired code.');
-            DOM.verifyOtpBtn.disabled = false;
-            DOM.verifyOtpBtn.textContent = 'Verify';
+            setButtonLoading(DOM.verifyOtpBtn, false);
         }
     });
 
@@ -358,8 +347,7 @@ function initSignup() {
             return;
         }
 
-        DOM.submitBtn.disabled = true;
-        DOM.submitBtn.textContent = 'Creating Account...';
+        setButtonLoading(DOM.submitBtn, true);
 
         try {
             const result = await authFetch('/register', {
@@ -371,7 +359,7 @@ function initSignup() {
             });
 
             if (result.success) {
-                showMessage(DOM.messageEl, 'Account created! Redirecting to login...', 'success');
+                showMessage(DOM.messageEl, 'Account created.', 'success');
                 DOM.username.disabled = true;
                 DOM.password.disabled = true;
                 DOM.confirmPw.disabled = true;
@@ -382,8 +370,7 @@ function initSignup() {
             }
         } catch (err) {
             showMessage(DOM.messageEl, err.message);
-            DOM.submitBtn.disabled = false;
-            DOM.submitBtn.textContent = 'Create Account';
+            setButtonLoading(DOM.submitBtn, false);
         }
     });
 }
@@ -517,24 +504,18 @@ function initAdminLogin() {
             return;
         }
 
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Signing in...';
+        setButtonLoading(submitBtn, true);
 
         try {
             const result = await authFetch('/admin-login', { username, password });
 
             if (result.success) {
-                showMessage(messageEl, 'Access granted. Redirecting...', 'success');
-
                 startStaffSession(STAFF_PORTALS.admin, result.admin);
-                setTimeout(() => {
-                    window.location.replace(staffNextPage(STAFF_PORTALS.admin));
-                }, 800);
+                window.location.replace(staffNextPage(STAFF_PORTALS.admin));
             }
         } catch (err) {
             showMessage(messageEl, err.message);
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Sign In';
+            setButtonLoading(submitBtn, false);
         }
     });
 }
@@ -572,22 +553,17 @@ function initFacultyLogin() {
             return;
         }
 
-        submitBtn.disabled = true;
-        submitBtn.textContent = 'Signing in...';
+        setButtonLoading(submitBtn, true);
 
         try {
             const result = await authFetch('/faculty-login', { username, password });
             if (result.success) {
-                showMessage(messageEl, 'Welcome. Redirecting...', 'success');
                 startStaffSession(STAFF_PORTALS.faculty, result.faculty);
-                setTimeout(() => {
-                    window.location.replace(staffNextPage(STAFF_PORTALS.faculty));
-                }, 800);
+                window.location.replace(staffNextPage(STAFF_PORTALS.faculty));
             }
         } catch (err) {
             showMessage(messageEl, err.message);
-            submitBtn.disabled = false;
-            submitBtn.textContent = 'Sign In';
+            setButtonLoading(submitBtn, false);
         }
     });
 }
