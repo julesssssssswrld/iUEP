@@ -59,17 +59,15 @@ public class UserService {
     }
 
     public Map<String, Object> updateUsername(String stuId, String username) {
-        if (username == null || username.trim().length() < 3) {
-            throw ApiException.badRequest("Username must be at least 3 characters.");
-        }
+        String trimmedUsername = AuthService.validUsername(username);
 
         User user = getUser(stuId);
-        var existing = userRepo.findByUsernameAndStuIdNot(username.trim(), stuId);
+        var existing = userRepo.findByUsernameAndStuIdNot(trimmedUsername, stuId);
         if (existing.isPresent()) {
             throw ApiException.conflict("Username already taken.");
         }
 
-        user.setUsername(username.trim());
+        user.setUsername(trimmedUsername);
         userRepo.save(user);
         return Map.of("success", true);
     }

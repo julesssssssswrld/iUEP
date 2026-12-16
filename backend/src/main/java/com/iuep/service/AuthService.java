@@ -126,6 +126,18 @@ public class AuthService {
         return result;
     }
 
+    /** Returns the trimmed username: 3-20 letters, digits or underscores. */
+    static String validUsername(String username) {
+        String trimmed = username == null ? "" : username.trim();
+        if (trimmed.length() < 3 || trimmed.length() > 20) {
+            throw ApiException.badRequest("Username must be 3-20 characters.");
+        }
+        if (!trimmed.matches("^[a-zA-Z0-9_]+$")) {
+            throw ApiException.badRequest("Username may only contain letters, numbers, and underscores.");
+        }
+        return trimmed;
+    }
+
     /**
      * Step 4: Create account. Refused unless steps 2 and 3 succeeded under {@code signupToken}.
      * Synchronized so two requests cannot both claim the same student or username.
@@ -136,14 +148,7 @@ public class AuthService {
             throw ApiException.badRequest("All fields are required.");
         }
 
-        // Username validation: 3-20 chars, alphanumeric + underscores only
-        String trimmedUsername = username.trim();
-        if (trimmedUsername.length() < 3 || trimmedUsername.length() > 20) {
-            throw ApiException.badRequest("Username must be 3-20 characters.");
-        }
-        if (!trimmedUsername.matches("^[a-zA-Z0-9_]+$")) {
-            throw ApiException.badRequest("Username may only contain letters, numbers, and underscores.");
-        }
+        String trimmedUsername = validUsername(username);
 
         // Password strength
         if (password.length() < 8) {

@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -109,6 +110,13 @@ class SignupSecurityTests {
         return token;
     }
 
+    private ResultActions rename(String stuId, String username) throws Exception {
+        return mvc.perform(patch("/api/users/" + stuId + "/username").with(user(stuId).roles("STUDENT"))
+                .header("X-Forwarded-For", "test-client-" + CLIENTS.incrementAndGet())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("username", username))));
+    }
+
     private User account(String stuId) {
         return userRepo.findByStuId(stuId).orElseThrow();
     }
@@ -125,6 +133,18 @@ class SignupSecurityTests {
         assertThat(account(stuId).getUsername()).isEqualTo("user_770001");
         assertThat(account(stuId).getEmail()).isEqualTo("normal@example.com");
         auth("login", Map.of("stuId", stuId, "password", SECRET)).andExpect(status().isOk());
+    }
+
+    @Test
+    void aUsernameChangedLaterFollowsTheSignupRules() throws Exception {
+        String stuId = createStudent("770090");
+
+        for (String refused : new String[]{"ab", "a".repeat(21), "has space", "sym<bol>"}) {
+            rename(stuId, refused).andExpect(status().isBadRequest());
+        }
+        rename(stuId, " new_name_1 ").andExpect(status().isOk());
+
+        assertThat(account(stuId).getUsername()).isEqualTo("new_name_1");
     }
 
     @Test

@@ -57,7 +57,7 @@ public class IdApplicationService {
     }
 
     public Map<String, Object> submit(String studentId, String photoBase64, String corBase64, String libraryId) {
-        if (studentId == null || photoBase64 == null || corBase64 == null || libraryId == null) {
+        if (studentId == null || photoBase64 == null || corBase64 == null || libraryId == null || libraryId.isBlank()) {
             throw ApiException.badRequest("Missing required fields");
         }
         userRepo.findByStuId(studentId).orElseThrow(() -> ApiException.notFound("Student not found"));
